@@ -1,31 +1,175 @@
-html {
-  font-size: 14px;
-}
-
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+:root {
+    --vet-bg: #f4f7fb;
+    --vet-surface: #ffffff;
+    --vet-surface-soft: #eef4fb;
+    --vet-border: #cbd8e8;
+    --vet-primary: #1d4ed8; /* Ana klinik mavisi */
+    --vet-primary-dark: #1e3a8a; /* Koyu lacivert vurgu */
+    --vet-primary-soft: #dbeafe; /* Açık mavi etiket/zemin */
+    --vet-text: #0f172a;
+    --vet-text-muted: #475569;
 }
 
 html {
-  position: relative;
-  min-height: 100%;
+    font-size: 15px;
+    min-height: 100%;
 }
 
 body {
-  margin-bottom: 60px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    background-color: var(--vet-bg);
+    color: var(--vet-text);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+.vet-main-wrapper {
+    flex: 1;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+/* Üst Menü */
+.vet-navbar {
+    background-color: var(--vet-surface);
+    border-bottom: 2px solid var(--vet-border);
+    padding-top: 0.7rem;
+    padding-bottom: 0.7rem;
+}
+
+.vet-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 1.32rem;
+    color: var(--vet-primary-dark) !important;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.vet-brand-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+}
+
+.vet-nav-link {
+    color: var(--vet-text) !important;
+    font-size: 0.94rem;
+    font-weight: 500;
+    padding: 0.45rem 0.65rem !important;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+    .vet-nav-link i {
+        font-size: 1.15rem;
+    }
+
+    .vet-nav-link:hover {
+        background-color: var(--vet-surface-soft);
+        border-color: var(--vet-border);
+        color: var(--vet-primary) !important;
+    }
+
+    .vet-nav-link.active-home {
+        background-color: var(--vet-primary-soft);
+        border-color: #93c5fd;
+        color: var(--vet-primary-dark) !important;
+    }
+
+.vet-badge-soon {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background-color: var(--vet-surface-soft);
+    color: var(--vet-text-muted);
+    border: 1px solid var(--vet-border);
+    white-space: nowrap;
+}
+
+/* Butonlar */
+.btn-vet-primary {
+    background-color: var(--vet-primary);
+    border: 1px solid var(--vet-primary-dark);
+    color: #ffffff;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+    .btn-vet-primary:hover {
+        background-color: var(--vet-primary-dark);
+        color: #ffffff;
+    }
+
+.btn-vet-outline {
+    background-color: var(--vet-surface);
+    border: 1px solid var(--vet-primary);
+    color: var(--vet-primary);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+    .btn-vet-outline:hover {
+        background-color: var(--vet-primary-soft);
+        color: var(--vet-primary-dark);
+    }
+
+/* Kartlar ve Sınırlar */
+.vet-hero {
+    background-color: var(--vet-surface);
+    border: 1.5px solid var(--vet-border);
+    border-left: 5px solid var(--vet-primary);
+    border-radius: 8px;
+    padding: 2rem;
+}
+
+.vet-card {
+    background-color: var(--vet-surface);
+    border: 1.5px solid var(--vet-border);
+    border-radius: 8px;
+    height: 100%;
+    transition: border-color 0.15s ease;
+}
+
+    .vet-card:hover {
+        border-color: var(--vet-primary);
+    }
+
+.vet-card-header-bar {
+    background-color: var(--vet-surface-soft);
+    border-bottom: 1px solid var(--vet-border);
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    color: var(--vet-primary-dark);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.vet-section-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--vet-primary-dark);
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--vet-border);
+    margin-bottom: 1rem;
+}
+
+/* Tam Genişlikte En Alta Sabitlenen Footer */
+.vet-footer {
+    width: 100%;
+    background-color: var(--vet-surface);
+    border-top: 2px solid var(--vet-border);
+    color: var(--vet-text);
+    padding: 1.15rem 0;
+    margin-top: auto;
+    font-size: 0.92rem;
 }

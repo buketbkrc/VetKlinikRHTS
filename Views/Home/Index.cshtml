@@ -1,8 +1,150 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Ana Sayfa";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<!-- Karşılama Alanı -->
+<section class="vet-hero mb-4">
+    <div class="row align-items-center">
+        <div class="col-lg-8">
+            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle mb-2">
+                Veteriner Kliniği Randevu ve Hasta Takip Sistemi
+            </span>
+            <h1 class="h3 fw-bold mb-2">Evcil Hayvan Sağlığı, Randevu ve Aşı Takibi Tek Merkezde</h1>
+            <p class="text-secondary mb-3">
+                Klinik hizmetlerini inceleyin, uygun veteriner hekim ve saat aralığını seçerek randevu oluşturun,
+                evcil hayvanlarınızın muayene ve aşı geçmişini düzenli olarak takip edin.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="#moduller" class="btn btn-vet-primary">Sistem Modüllerini İncele</a>
+                <a href="#roller" class="btn btn-vet-outline">Kullanıcı Rolleri</a>
+            </div>
+        </div>
+        <div class="col-lg-4 mt-3 mt-lg-0">
+            <div class="p-3 rounded border" style="background-color: var(--vet-surface-soft); border-color: var(--vet-border) !important;">
+                <div class="fw-semibold text-primary-emphasis mb-2">Sistem Durumu</div>
+                <ul class="list-unstyled small mb-0 text-secondary">
+                    <li class="mb-1"><i class="bi bi-check-circle-fill text-primary me-1"></i> Veri modelleri hazırlandı</li>
+                    <li class="mb-1"><i class="bi bi-clock-fill text-primary me-1"></i> Modül ekranları sırayla ekleniyor</li>
+                    <li><i class="bi bi-shield-lock-fill text-primary me-1"></i> Rol bazlı yetkilendirme planlandı</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Sistem Modülleri (Yer Tutucu Yapı) -->
+<section id="moduller" class="mb-4">
+    <h2 class="vet-section-title">Sistem Modülleri</h2>
+    <div class="row g-3">
+        <div class="col-md-6 col-lg-4">
+            <div class="vet-card">
+                <div class="vet-card-header-bar">
+                    <span><i class="bi bi-hospital me-1"></i> Klinikler &amp; Hizmetler</span>
+                    <span class="vet-badge-soon">Hazırlanıyor</span>
+                </div>
+                <div class="p-3 small text-secondary">
+                    Klinik çalışma saatleri ile muayene, aşı, kısırlaştırma, diş temizliği ve bakım hizmetlerinin süre ve ücret tanımları.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="vet-card">
+                <div class="vet-card-header-bar">
+                    <span><i class="bi bi-person-badge me-1"></i> Veteriner Hekimler</span>
+                    <span class="vet-badge-soon">Hazırlanıyor</span>
+                </div>
+                <div class="p-3 small text-secondary">
+                    Hekimlerin uzmanlık alanları (küçük hayvan, cerrahi, dermatoloji vb.), verebildiği hizmetler ve müsaitlik saatleri.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="vet-card">
+                <div class="vet-card-header-bar">
+                    <span><i class="bi bi-heart-pulse me-1"></i> Evcil Hayvan Kayıtları</span>
+                    <span class="vet-badge-soon">Hazırlanıyor</span>
+                </div>
+                <div class="p-3 small text-secondary">
+                    Hayvan sahiplerine ait evcil hayvanların tür, ırk, doğum tarihi, kilo bilgileri ve muayene notları.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="vet-card">
+                <div class="vet-card-header-bar">
+                    <span><i class="bi bi-calendar-check me-1"></i> Randevu Yönetimi</span>
+                    <span class="vet-badge-soon">Hazırlanıyor</span>
+                </div>
+                <div class="p-3 small text-secondary">
+                    Hizmet süresine göre çakışma kontrollü randevu oluşturma, hekim/admin onay ve red süreçleri.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="vet-card">
+                <div class="vet-card-header-bar">
+                    <span><i class="bi bi-shield-plus me-1"></i> Aşı Takvimi</span>
+                    <span class="vet-badge-soon">Hazırlanıyor</span>
+                </div>
+                <div class="p-3 small text-secondary">
+                    Yapılan aşıların geçmiş kayıtları ve yaklaşan bir sonraki doz tarihlerinin takibi.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="vet-card">
+                <div class="vet-card-header-bar">
+                    <span><i class="bi bi-cpu me-1"></i> Raporlama &amp; Asistan</span>
+                    <span class="vet-badge-soon">Hazırlanıyor</span>
+                </div>
+                <div class="p-3 small text-secondary">
+                    REST API ile filtreleme/raporlama uçları ve yapay zekâ asistanı için MCP sunucu entegrasyonu.
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Kullanıcı Rolleri -->
+<section id="roller">
+    <h2 class="vet-section-title">Kullanıcı Rolleri ve Yetki Ayrımı</h2>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="vet-card p-3">
+                <div class="fw-bold text-primary-emphasis mb-1">
+                    <i class="bi bi-person me-1"></i> Üye (Hayvan Sahibi)
+                </div>
+                <p class="small text-secondary mb-0">
+                    Evcil hayvanlarını kaydeder, uygun hekim ve saat aralığına randevu alır, yalnızca kendi hayvanlarının aşı ve randevu geçmişini görür.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="vet-card p-3">
+                <div class="fw-bold text-primary-emphasis mb-1">
+                    <i class="bi bi-clipboard2-pulse me-1"></i> Veteriner Hekim
+                </div>
+                <p class="small text-secondary mb-0">
+                    Kendi randevularını görüntüler, onaylar veya reddeder; tamamlanan muayeneler için muayene notu ve aşı kaydı ekler.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="vet-card p-3">
+                <div class="fw-bold text-primary-emphasis mb-1">
+                    <i class="bi bi-gear me-1"></i> Admin (Klinik Yöneticisi)
+                </div>
+                <p class="small text-secondary mb-0">
+                    Klinik, hizmet, hekim, müsaitlik saatleri ve genel randevu/raporlama yönetimini admin paneli üzerinden yürütür.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
