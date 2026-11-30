@@ -33,5 +33,6 @@ namespace VetKlinikRHTS.Models
         public string? UserId { get; set; }
 
         public ApplicationUser? User { get; set; }
+        public ICollection<VeterinarianService> VeterinarianServices { get; set; } = new List<VeterinarianService>();
     }
 }

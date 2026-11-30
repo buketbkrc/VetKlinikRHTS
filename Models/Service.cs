@@ -32,5 +32,6 @@ namespace VetKlinikRHTS.Models
         public int ClinicId { get; set; }
 
         public Clinic? Clinic { get; set; }
+        public ICollection<VeterinarianService> VeterinarianServices { get; set; } = new List<VeterinarianService>();
     }
 }

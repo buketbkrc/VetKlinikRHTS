@@ -58,9 +58,22 @@
                         </li>
                     </ul>
 
-                    <div class="d-flex gap-2 flex-shrink-0">
-                        <a class="btn btn-vet-outline px-3 text-nowrap" href="#roller">Giriş Yap</a>
-                        <a class="btn btn-vet-primary px-3 text-nowrap" href="#roller">Üye Ol</a>
+                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <span class="text-muted small text-nowrap">
+                                <i class="bi bi-person-check me-1"></i>@User.Identity.Name
+                            </span>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-vet-outline px-3 text-nowrap">Çıkış Yap</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <a class="btn btn-vet-outline px-3 text-nowrap" asp-controller="Account" asp-action="Login">Giriş Yap</a>
+                            <a class="btn btn-vet-primary px-3 text-nowrap" asp-controller="Account" asp-action="Register">Üye Ol</a>
+                        }
                     </div>
                 </div>
             </div>
