@@ -1,0 +1,47 @@
+﻿@model IEnumerable<VetKlinikRHTS.Models.Pet>
+
+@{
+    ViewData["Title"] = "Evcil Hayvanlarım";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h4 fw-bold mb-0">Evcil Hayvanlarım</h1>
+    <a asp-action="Create" class="btn btn-vet-primary">Yeni Evcil Hayvan Ekle</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="vet-card p-4 text-center text-secondary">
+        Henüz kayıtlı bir evcil hayvanınız bulunmuyor.
+    </div>
+}
+else
+{
+    <div class="vet-card p-3">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Adı</th>
+                        <th>Tür</th>
+                        <th>Irk</th>
+                        <th>Doğum Tarihi</th>
+                        <th>Kilo (kg)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pet in Model)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@pet.Name</td>
+                            <td>@pet.Species</td>
+                            <td>@pet.Breed</td>
+                            <td>@pet.BirthDate</td>
+                            <td>@pet.WeightKg</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

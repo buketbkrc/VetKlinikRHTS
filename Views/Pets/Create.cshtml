@@ -1,0 +1,52 @@
+﻿@model VetKlinikRHTS.Models.Pet
+
+@{
+    ViewData["Title"] = "Yeni Evcil Hayvan Ekle";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-6">
+        <div class="vet-card p-4">
+            <h1 class="h4 fw-bold mb-3">Yeni Evcil Hayvan Ekle</h1>
+
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label">Adı</label>
+                    <input asp-for="Name" class="form-control" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Species" class="form-label">Tür (Örn: Kedi, Köpek)</label>
+                    <input asp-for="Species" class="form-control" />
+                    <span asp-validation-for="Species" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Breed" class="form-label">Irk</label>
+                    <input asp-for="Breed" class="form-control" />
+                    <span asp-validation-for="Breed" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="BirthDate" class="form-label">Doğum Tarihi</label>
+                    <input asp-for="BirthDate" type="date" class="form-control" />
+                    <span asp-validation-for="BirthDate" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="WeightKg" class="form-label">Kilo (kg)</label>
+                    <input asp-for="WeightKg" type="number" step="0.1" class="form-control" />
+                    <span asp-validation-for="WeightKg" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-vet-primary">Kaydet</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

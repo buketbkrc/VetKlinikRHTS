@@ -1,0 +1,17 @@
+﻿@{
+    ViewData["Title"] = "Erişim Reddedildi";
+}
+
+<div class="row justify-content-center my-5">
+    <div class="col-md-6">
+        <div class="vet-card p-4 text-center">
+            <h1 class="h4 fw-bold text-danger mb-2">Bu Sayfaya Erişim Yetkiniz Yok</h1>
+            <p class="text-secondary small mb-4">
+                Mevcut rolünüz bu işlemi veya ekranı görüntülemek için yetkili değil.
+            </p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-vet-primary">
+                Ana Sayfaya Dön
+            </a>
+        </div>
+    </div>
+</div>

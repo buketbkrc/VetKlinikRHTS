@@ -1,0 +1,116 @@
+﻿@model VetKlinikRHTS.Models.Appointment
+@using VetKlinikRHTS.Controllers
+
+@{
+    ViewData["Title"] = "Yeni Randevu Al";
+    var workloads = ViewBag.VetWorkloads as List<VetWorkloadItem> ?? new List<VetWorkloadItem>();
+    var maxCount = workloads.Any() ? Math.Max(workloads.Max(w => w.AppointmentCount), 1) : 1;
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="vet-card p-4">
+            <h1 class="h4 fw-bold mb-3">Yeni Randevu Oluştur</h1>
+
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="PetId" class="form-label">Evcil Hayvanım</label>
+                    <select asp-for="PetId" asp-items="ViewBag.Pets" class="form-select">
+                        <option value="">-- Evcil Hayvan Seçiniz --</option>
+                    </select>
+                    <span asp-validation-for="PetId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="ServiceId" class="form-label">Hizmet</label>
+                    <select asp-for="ServiceId" asp-items="ViewBag.Services" class="form-select">
+                        <option value="">-- Hizmet Seçiniz --</option>
+                    </select>
+                    <span asp-validation-for="ServiceId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="VeterinarianId" class="form-label">Veteriner Hekim</label>
+                    <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select">
+                        <option value="">-- Veteriner Hekim Seçiniz --</option>
+                    </select>
+                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="AppointmentDateTime" class="form-label">Randevu Tarihi ve Saati</label>
+                    <input asp-for="AppointmentDateTime" type="datetime-local"
+                           value="@Model.AppointmentDateTime.ToString("yyyy-MM-ddTHH:mm")"
+                           class="form-control" />
+                    <span asp-validation-for="AppointmentDateTime" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="Notes" class="form-label">Notlar</label>
+                    <textarea asp-for="Notes" rows="3" class="form-control" placeholder="Şikayet veya ek not (opsiyonel)"></textarea>
+                    <span asp-validation-for="Notes" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-vet-primary">Randevu Oluştur</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Listeye Dön</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="vet-card p-4">
+            <h2 class="h5 fw-bold mb-1">Veteriner Hekim Randevu Yoğunluğu</h2>
+            <p class="text-secondary small mb-4">Hekimlerin mevcut randevu sayısına göre iş yükü dağılımı (iptal edilen randevular hariç).</p>
+
+            @if (!workloads.Any())
+            {
+                <div class="text-secondary small">Gösterilecek aktif veteriner hekim bulunamadı.</div>
+            }
+            else
+            {
+                @foreach (var vet in workloads)
+                {
+                    var percent = (int)Math.Round((double)vet.AppointmentCount / maxCount * 100);
+                    var barColor = percent >= 75 ? "bg-danger" : (percent >= 40 ? "bg-warning" : "bg-success");
+                    var initials = string.Concat(
+                        vet.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                            .TakeLast(2)
+                            .Select(w => char.ToUpperInvariant(w[0]))
+                    );
+
+                    <div class="p-3 mb-3 rounded-3 border bg-light-subtle">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="d-flex align-items-center justify-content-center rounded-circle bg-white border border-2 border-primary text-primary fw-bold flex-shrink-0"
+                                     style="width: 44px; height: 44px;">
+                                    @initials
+                                </div>
+                                <div>
+                                    <div class="fw-semibold lh-sm">@vet.FullName</div>
+                                    @if (!string.IsNullOrWhiteSpace(vet.Specialization))
+                                    {
+                                        <div class="text-secondary small">@vet.Specialization</div>
+                                    }
+                                </div>
+                            </div>
+                            <span class="badge bg-white text-dark border">@vet.AppointmentCount randevu</span>
+                        </div>
+
+                        <div class="progress rounded-pill" style="height: 16px;">
+                            <div class="progress-bar @barColor rounded-pill" role="progressbar"
+                                 style="width: @percent%;"
+                                 aria-valuenow="@vet.AppointmentCount"
+                                 aria-valuemin="0"
+                                 aria-valuemax="@maxCount">
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
