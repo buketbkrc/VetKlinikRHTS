@@ -1,0 +1,419 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using VetKlinikRHTS.Data;
+using VetKlinikRHTS.Models;
+
+namespace VetKlinikRHTS.Controllers
+{
+    public class VeterinariansController : Controller
+    {
+        private readonly VetKlinikDbContext _context;
+        private readonly UserManager<ApplicationUser> _userManager;
+
+        public VeterinariansController(
+            VetKlinikDbContext context,
+            UserManager<ApplicationUser> userManager)
+        {
+            _context = context;
+            _userManager = userManager;
+        }
+
+        // GET: /Veterinarians
+        [AllowAnonymous]
+        public async Task<IActionResult> Index(int? clinicId, string? specialization, string? search)
+        {
+            var query = _context.Veterinarians
+                .Include(v => v.Clinic)
+                .Include(v => v.VeterinarianServices)
+                    .ThenInclude(vs => vs.Service)
+                .AsQueryable();
+
+            if (clinicId.HasValue && clinicId.Value > 0)
+            {
+                query = query.Where(v => v.ClinicId == clinicId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(specialization))
+            {
+                var spec = specialization.Trim().ToLower();
+                query = query.Where(v => v.Specialization.ToLower().Contains(spec));
+            }
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim().ToLower();
+                query = query.Where(v =>
+                    v.FullName.ToLower().Contains(term) ||
+                    v.Specialization.ToLower().Contains(term) ||
+                    (v.Biography != null && v.Biography.ToLower().Contains(term)) ||
+                    v.VeterinarianServices.Any(vs => vs.Service != null && vs.Service.Name.ToLower().Contains(term)));
+            }
+
+            var vets = await query
+                .OrderByDescending(v => v.IsActive)
+                .ThenBy(v => v.FullName)
+                .ToListAsync();
+
+            var vetIds = vets.Select(v => v.Id).ToList();
+            var availabilities = await _context.VetAvailabilities
+                .Where(a => vetIds.Contains(a.VeterinarianId) && a.IsActive)
+                .OrderBy(a => a.DayOfWeek)
+                .ThenBy(a => a.StartTime)
+                .ToListAsync();
+
+            ViewBag.Clinics = await _context.Clinics.OrderBy(c => c.Name).ToListAsync();
+            ViewBag.Specializations = await _context.Veterinarians
+                .Select(v => v.Specialization)
+                .Distinct()
+                .OrderBy(s => s)
+                .ToListAsync();
+
+            ViewBag.SelectedClinicId = clinicId;
+            ViewBag.SelectedSpecialization = specialization;
+            ViewBag.SearchTerm = search;
+            ViewBag.AvailabilitiesByVet = availabilities
+                .GroupBy(a => a.VeterinarianId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            return View(vets);
+        }
+
+        // GET: /Veterinarians/Details/5
+        [AllowAnonymous]
+        public async Task<IActionResult> Details(int id)
+        {
+            var vet = await _context.Veterinarians
+                .Include(v => v.Clinic)
+                .Include(v => v.VeterinarianServices)
+                    .ThenInclude(vs => vs.Service)
+                .FirstOrDefaultAsync(v => v.Id == id);
+
+            if (vet == null)
+            {
+                return NotFound();
+            }
+
+            var availabilities = await _context.VetAvailabilities
+                .Where(a => a.VeterinarianId == vet.Id)
+                .OrderBy(a => a.DayOfWeek)
+                .ThenBy(a => a.StartTime)
+                .ToListAsync();
+
+            ViewBag.Availabilities = availabilities;
+            return View(vet);
+        }
+
+        // GET: /Veterinarians/Create
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> Create()
+        {
+            await PopulateFormLookupsAsync();
+            return View(new VeterinarianFormViewModel
+            {
+                IsActive = true
+            });
+        }
+
+        // POST: /Veterinarians/Create
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> Create(VeterinarianFormViewModel vm)
+        {
+            if (!await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId))
+            {
+                ModelState.AddModelError(nameof(vm.ClinicId), "Geçerli bir klinik seçiniz.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(vm.UserId) &&
+                !await _context.Users.AnyAsync(u => u.Id == vm.UserId))
+            {
+                ModelState.AddModelError(nameof(vm.UserId), "Seçilen kullanıcı hesabı bulunamadı.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
+                return View(vm);
+            }
+
+            var vet = new Veterinarian
+            {
+                FullName = vm.FullName.Trim(),
+                Specialization = vm.Specialization.Trim(),
+                Biography = string.IsNullOrWhiteSpace(vm.Biography) ? null : vm.Biography.Trim(),
+                IsActive = vm.IsActive,
+                ClinicId = vm.ClinicId,
+                UserId = string.IsNullOrWhiteSpace(vm.UserId) ? null : vm.UserId
+            };
+
+            _context.Veterinarians.Add(vet);
+            await _context.SaveChangesAsync();
+
+            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds);
+            foreach (var serviceId in validServiceIds)
+            {
+                _context.VeterinarianServices.Add(new VeterinarianService
+                {
+                    VeterinarianId = vet.Id,
+                    ServiceId = serviceId
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Veteriner hekim kaydı oluşturuldu.";
+            return RedirectToAction(nameof(Details), new { id = vet.Id });
+        }
+
+        // GET: /Veterinarians/Edit/5
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var vet = await _context.Veterinarians
+                .Include(v => v.VeterinarianServices)
+                .FirstOrDefaultAsync(v => v.Id == id);
+
+            if (vet == null)
+            {
+                return NotFound();
+            }
+
+            var availabilities = await _context.VetAvailabilities
+                .Where(a => a.VeterinarianId == vet.Id)
+                .OrderBy(a => a.DayOfWeek)
+                .ThenBy(a => a.StartTime)
+                .ToListAsync();
+
+            var vm = new VeterinarianFormViewModel
+            {
+                Id = vet.Id,
+                FullName = vet.FullName,
+                Specialization = vet.Specialization,
+                Biography = vet.Biography,
+                IsActive = vet.IsActive,
+                ClinicId = vet.ClinicId,
+                UserId = vet.UserId,
+                SelectedServiceIds = vet.VeterinarianServices.Select(vs => vs.ServiceId).ToList(),
+                ExistingAvailabilities = availabilities
+            };
+
+            await PopulateFormLookupsAsync(vet.ClinicId, vet.UserId);
+            return View(vm);
+        }
+
+        // POST: /Veterinarians/Edit/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> Edit(int id, VeterinarianFormViewModel vm)
+        {
+            if (id != vm.Id)
+            {
+                return BadRequest();
+            }
+
+            if (!await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId))
+            {
+                ModelState.AddModelError(nameof(vm.ClinicId), "Geçerli bir klinik seçiniz.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(vm.UserId) &&
+                !await _context.Users.AnyAsync(u => u.Id == vm.UserId))
+            {
+                ModelState.AddModelError(nameof(vm.UserId), "Seçilen kullanıcı hesabı bulunamadı.");
+            }
+
+            var vet = await _context.Veterinarians
+                .Include(v => v.VeterinarianServices)
+                .FirstOrDefaultAsync(v => v.Id == id);
+
+            if (vet == null)
+            {
+                return NotFound();
+            }
+
+            if (!ModelState.IsValid)
+            {
+                vm.ExistingAvailabilities = await _context.VetAvailabilities
+                    .Where(a => a.VeterinarianId == id)
+                    .OrderBy(a => a.DayOfWeek)
+                    .ThenBy(a => a.StartTime)
+                    .ToListAsync();
+                await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
+                return View(vm);
+            }
+
+            vet.FullName = vm.FullName.Trim();
+            vet.Specialization = vm.Specialization.Trim();
+            vet.Biography = string.IsNullOrWhiteSpace(vm.Biography) ? null : vm.Biography.Trim();
+            vet.IsActive = vm.IsActive;
+            vet.ClinicId = vm.ClinicId;
+            vet.UserId = string.IsNullOrWhiteSpace(vm.UserId) ? null : vm.UserId;
+
+            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds);
+            _context.VeterinarianServices.RemoveRange(vet.VeterinarianServices);
+            foreach (var serviceId in validServiceIds)
+            {
+                _context.VeterinarianServices.Add(new VeterinarianService
+                {
+                    VeterinarianId = vet.Id,
+                    ServiceId = serviceId
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Veteriner hekim bilgileri güncellendi.";
+            return RedirectToAction(nameof(Details), new { id = vet.Id });
+        }
+
+        // POST: /Veterinarians/AddAvailability
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> AddAvailability(
+            int veterinarianId,
+            DayOfWeek dayOfWeek,
+            TimeOnly startTime,
+            TimeOnly endTime)
+        {
+            if (!await _context.Veterinarians.AnyAsync(v => v.Id == veterinarianId))
+            {
+                return NotFound();
+            }
+
+            if (endTime <= startTime)
+            {
+                TempData["ErrorMessage"] = "Bitiş saati başlangıç saatinden sonra olmalıdır.";
+                return RedirectToAction(nameof(Details), new { id = veterinarianId });
+            }
+
+            bool overlaps = await _context.VetAvailabilities.AnyAsync(a =>
+                a.VeterinarianId == veterinarianId &&
+                a.DayOfWeek == dayOfWeek &&
+                a.IsActive &&
+                startTime < a.EndTime &&
+                endTime > a.StartTime);
+
+            if (overlaps)
+            {
+                TempData["ErrorMessage"] = "Bu gün için çakışan bir müsaitlik saat aralığı zaten mevcut.";
+                return RedirectToAction(nameof(Details), new { id = veterinarianId });
+            }
+
+            _context.VetAvailabilities.Add(new VetAvailability
+            {
+                VeterinarianId = veterinarianId,
+                DayOfWeek = dayOfWeek,
+                StartTime = startTime,
+                EndTime = endTime,
+                IsActive = true
+            });
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Müsaitlik saati eklendi.";
+            return RedirectToAction(nameof(Details), new { id = veterinarianId });
+        }
+
+        // POST: /Veterinarians/DeleteAvailability/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteAvailability(int id)
+        {
+            var slot = await _context.VetAvailabilities.FindAsync(id);
+            if (slot == null)
+            {
+                return NotFound();
+            }
+
+            int vetId = slot.VeterinarianId;
+            _context.VetAvailabilities.Remove(slot);
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Müsaitlik saati silindi.";
+            return RedirectToAction(nameof(Details), new { id = vetId });
+        }
+
+        // POST: /Veterinarians/Delete/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var vet = await _context.Veterinarians
+                .Include(v => v.VeterinarianServices)
+                .FirstOrDefaultAsync(v => v.Id == id);
+
+            if (vet == null)
+            {
+                return NotFound();
+            }
+
+            bool hasAppointments = await _context.Appointments.AnyAsync(a => a.VeterinarianId == id);
+            if (hasAppointments)
+            {
+                TempData["ErrorMessage"] = "Bu hekime ait randevu kayıtları bulunduğu için hekim silinemez. İsterseniz hekimi pasif duruma alabilirsiniz.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var slots = await _context.VetAvailabilities
+                .Where(a => a.VeterinarianId == id)
+                .ToListAsync();
+            if (slots.Count > 0)
+            {
+                _context.VetAvailabilities.RemoveRange(slots);
+            }
+
+            if (vet.VeterinarianServices.Count > 0)
+            {
+                _context.VeterinarianServices.RemoveRange(vet.VeterinarianServices);
+            }
+
+            _context.Veterinarians.Remove(vet);
+            await _context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Veteriner hekim kaydı silindi.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        private async Task<List<int>> GetValidServiceIdsAsync(List<int>? requestedIds)
+        {
+            if (requestedIds == null || requestedIds.Count == 0)
+            {
+                return new List<int>();
+            }
+
+            var distinctIds = requestedIds.Distinct().ToList();
+            return await _context.Services
+                .Where(s => distinctIds.Contains(s.Id))
+                .Select(s => s.Id)
+                .ToListAsync();
+        }
+
+        private async Task PopulateFormLookupsAsync(int? selectedClinicId = null, string? selectedUserId = null)
+        {
+            var clinics = await _context.Clinics.OrderBy(c => c.Name).ToListAsync();
+            ViewBag.ClinicList = new SelectList(clinics, "Id", "Name", selectedClinicId);
+
+            ViewBag.AllServices = await _context.Services
+                .Include(s => s.Clinic)
+                .OrderBy(s => s.Name)
+                .ToListAsync();
+
+            var vetUsers = await _userManager.GetUsersInRoleAsync("Veteriner");
+            var userItems = vetUsers
+                .OrderBy(u => u.FullName ?? u.Email)
+                .Select(u => new
+                {
+                    u.Id,
+                    Label = string.IsNullOrWhiteSpace(u.FullName) ? u.Email : $"{u.FullName} ({u.Email})"
+                })
+                .ToList();
+
+            ViewBag.VetUserList = new SelectList(userItems, "Id", "Label", selectedUserId);
+        }
+    }
+}

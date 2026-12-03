@@ -1,0 +1,234 @@
+﻿@using VetKlinikRHTS.Models
+@model IEnumerable<Service>
+
+@{
+    ViewData["Title"] = "Klinikler & Hizmetler";
+    var clinics = ViewBag.Clinics as List<Clinic> ?? new List<Clinic>();
+    int? selectedClinicId = ViewBag.SelectedClinicId as int?;
+    string searchTerm = ViewBag.SearchTerm as string ?? string.Empty;
+    bool isAdmin = User.IsInRole("Admin");
+    bool isClinicFiltered = selectedClinicId.HasValue && selectedClinicId.Value > 0;
+    var selectedClinic = isClinicFiltered ? clinics.FirstOrDefault(c => c.Id == selectedClinicId.Value) : null;
+
+    // Genel görünümde aynı isimdeki hizmetleri tekilleştir (şube seçilince şubeye özel ücret/süre açılır)
+    var displayServices = isClinicFiltered
+        ? Model.ToList()
+        : Model
+            .GroupBy(s => s.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderBy(s => s.Name)
+            .ToList();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Klinikler &amp; Hizmetler</h1>
+        <p class="text-secondary small mb-0">
+            Klinik çalışma saatlerini ve sunulan hizmetleri inceleyin; şubeye özel süre ve ücretler için ilgili kliniği seçin.
+        </p>
+    </div>
+
+    @if (isAdmin)
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="CreateClinic" class="btn btn-vet-outline">
+                <i class="bi bi-hospital me-1"></i> Yeni Klinik
+            </a>
+            <a asp-action="CreateService" asp-route-clinicId="@selectedClinicId" class="btn btn-vet-primary">
+                <i class="bi bi-plus-circle me-1"></i> Yeni Hizmet
+            </a>
+        </div>
+    }
+</div>
+
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-1"></i> @successMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i> @errorMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+<!-- Klinik Kartları -->
+<section class="mb-4">
+    <h2 class="vet-section-title">Klinikler</h2>
+    @if (clinics.Count == 0)
+    {
+        <div class="vet-card p-4 text-center text-secondary">
+            Henüz kayıtlı klinik bulunmuyor.
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var clinic in clinics)
+            {
+                var isSelected = selectedClinicId == clinic.Id;
+                <div class="col-md-6 col-lg-4">
+                    <div class="vet-card d-flex flex-column @(isSelected ? "border-primary" : "")">
+                        <div class="vet-card-header-bar">
+                            <span><i class="bi bi-hospital me-1"></i> @clinic.Name</span>
+                            @if (isSelected)
+                            {
+                                <span class="badge bg-primary">Seçili Şube</span>
+                            }
+                        </div>
+                        <div class="p-3 small flex-grow-1">
+                            <div class="mb-2 text-secondary">
+                                <i class="bi bi-geo-alt me-1 text-primary"></i> @clinic.Address
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(clinic.PhoneNumber))
+                            {
+                                <div class="mb-2 text-secondary">
+                                    <i class="bi bi-telephone me-1 text-primary"></i> @clinic.PhoneNumber
+                                </div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(clinic.WorkingHours))
+                            {
+                                <div class="text-secondary">
+                                    <i class="bi bi-clock me-1 text-primary"></i> @clinic.WorkingHours
+                                </div>
+                            }
+                        </div>
+                        <div class="px-3 pb-3 pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            @if (isSelected)
+                            {
+                                <a asp-action="Index" asp-route-search="@searchTerm" class="btn btn-sm btn-vet-primary">
+                                    Tüm Hizmetlere Dön
+                                </a>
+                            }
+                            else
+                            {
+                                <a asp-action="Index" asp-route-clinicId="@clinic.Id" asp-route-search="@searchTerm" class="btn btn-sm btn-vet-outline">
+                                    Hizmetlerini Gör
+                                </a>
+                            }
+
+                            @if (isAdmin)
+                            {
+                                <div class="d-flex gap-1">
+                                    <a asp-action="EditClinic" asp-route-id="@clinic.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form asp-action="DeleteClinic" asp-route-id="@clinic.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Bu kliniği silmek istediğinize emin misiniz?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- Hizmetler Listesi -->
+<section>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h2 class="vet-section-title mb-0 border-0 pb-0">
+                @(selectedClinic != null ? $"{selectedClinic.Name} — Hizmetler ve Ücretler" : "Sunulan Hizmetler (Genel Katalog)")
+            </h2>
+            @if (!isClinicFiltered)
+            {
+                <p class="text-secondary small mb-0 mt-1">
+                    Şube bazlı süre ve ücret bilgilerini görmek için yukarıdan bir kliniğin <strong>Hizmetlerini Gör</strong> butonuna tıklayın.
+                </p>
+            }
+        </div>
+
+        <form method="get" asp-action="Index" class="d-flex align-items-center gap-2 flex-nowrap">
+            @if (isClinicFiltered)
+            {
+                <input type="hidden" name="clinicId" value="@selectedClinicId!.Value" />
+            }
+            <input type="text" name="search" value="@searchTerm" class="form-control form-control-sm"
+                   placeholder="Hizmet adı veya açıklama ara..." style="width: 240px;" />
+            <button type="submit" class="btn btn-sm btn-vet-primary text-nowrap">Ara</button>
+            @if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                <a asp-action="Index" asp-route-clinicId="@selectedClinicId" class="btn btn-sm btn-vet-outline text-nowrap">Sıfırla</a>
+            }
+        </form>
+    </div>
+
+    <div class="vet-card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="table-layout: fixed; width: 100%;">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 22%;">Hizmet</th>
+                        <th style="width: @(isClinicFiltered ? (isAdmin ? "34%" : "42%") : (isAdmin ? "64%" : "78%"));">Açıklama</th>
+                        @if (isClinicFiltered)
+                        {
+                            <th style="width: 18%;">Klinik</th>
+                            <th class="text-nowrap" style="width: 8%;">Süre</th>
+                            <th class="text-nowrap" style="width: 10%;">Ücret</th>
+                        }
+                        @if (isAdmin)
+                        {
+                            <th class="text-end text-nowrap" style="width: @(isClinicFiltered ? "8%" : "14%");">İşlemler</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (displayServices.Count == 0)
+                    {
+                        int colCount = 2 + (isClinicFiltered ? 3 : 0) + (isAdmin ? 1 : 0);
+                        <tr>
+                            <td colspan="@colCount" class="text-center text-secondary py-4">
+                                Kriterlere uygun hizmet kaydı bulunamadı.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in displayServices)
+                        {
+                            <tr>
+                                <td class="fw-semibold text-truncate" title="@item.Name">@item.Name</td>
+                                <td class="text-secondary small">@(item.Description ?? "-")</td>
+                                @if (isClinicFiltered)
+                                {
+                                    <td class="small text-truncate" title="@item.Clinic?.Name">@item.Clinic?.Name</td>
+                                    <td class="text-nowrap">
+                                        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
+                                            @item.DurationMinutes dk
+                                        </span>
+                                    </td>
+                                    <td class="fw-semibold text-nowrap">@item.Price.ToString("N2") ₺</td>
+                                }
+                                @if (isAdmin)
+                                {
+                                    <td class="text-end text-nowrap">
+                                        <a asp-action="EditService" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
+                                            Düzenle
+                                        </a>
+                                        <form asp-action="DeleteService" asp-route-id="@item.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Bu hizmeti silmek istediğinize emin misiniz?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

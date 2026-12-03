@@ -59,65 +59,127 @@ namespace VetKlinikRHTS.Data
                 await context.SaveChangesAsync();
             }
 
-            // 4. Örnek Hizmetler
-            var checkupService = await context.Services.FirstOrDefaultAsync(s => s.Name == "Genel Muayene" && s.ClinicId == clinic.Id);
-            if (checkupService == null)
+            // 4. Örnek Hizmetler (Muayene, Aşı, Kısırlaştırma, Diş Temizliği, Tıraş ve Bakım)
+            async Task<Service> EnsureServiceAsync(string name, string description, int durationMinutes, decimal price)
             {
-                checkupService = new Service
+                var existing = await context.Services.FirstOrDefaultAsync(s => s.Name == name && s.ClinicId == clinic.Id);
+                if (existing != null)
                 {
-                    Name = "Genel Muayene",
-                    Description = "Temel klinik muayene ve sağlık kontrolü",
-                    DurationMinutes = 30,
-                    Price = 750m,
+                    return existing;
+                }
+
+                var created = new Service
+                {
+                    Name = name,
+                    Description = description,
+                    DurationMinutes = durationMinutes,
+                    Price = price,
                     ClinicId = clinic.Id
                 };
-                context.Services.Add(checkupService);
+                context.Services.Add(created);
+                return created;
             }
 
-            var vaccineService = await context.Services.FirstOrDefaultAsync(s => s.Name == "Aşı Uygulaması" && s.ClinicId == clinic.Id);
-            if (vaccineService == null)
-            {
-                vaccineService = new Service
-                {
-                    Name = "Aşı Uygulaması",
-                    Description = "Koruyucu aşı uygulaması ve kayıt işlemi",
-                    DurationMinutes = 20,
-                    Price = 600m,
-                    ClinicId = clinic.Id
-                };
-                context.Services.Add(vaccineService);
-            }
+            var checkupService = await EnsureServiceAsync(
+                "Genel Muayene",
+                "Temel klinik muayene ve genel sağlık kontrolü",
+                30,
+                750m);
+
+            var vaccineService = await EnsureServiceAsync(
+                "Aşı Uygulaması",
+                "Koruyucu aşı uygulaması, kayıt ve doz takibi",
+                20,
+                600m);
+
+            var neuteringService = await EnsureServiceAsync(
+                "Kısırlaştırma",
+                "Operasyon öncesi değerlendirme ve kısırlaştırma uygulaması",
+                60,
+                3500m);
+
+            var dentalService = await EnsureServiceAsync(
+                "Diş Temizliği",
+                "Tartar temizliği ve ağız-diş sağlığı bakımı",
+                45,
+                1600m);
+
+            var groomingService = await EnsureServiceAsync(
+                "Tıraş ve Bakım",
+                "Hijyenik tıraş, tüy bakımı ve tırnak kesimi",
+                40,
+                950m);
 
             await context.SaveChangesAsync();
 
-            // 5. İki Veteriner Hekim (1 randevu vs. 3 randevu)
-            var vet1 = await context.Veterinarians.FirstOrDefaultAsync(v => v.FullName == "Uzm. Vet. Hekim Ahmet Kaya");
-            if (vet1 == null)
+            // İkinci örnek klinik (filtreleme davranışını test etmek için)
+            var secondClinic = await context.Clinics.FirstOrDefaultAsync(c => c.Name == "VetRHTS Serdivan Şubesi");
+            if (secondClinic == null)
             {
-                vet1 = new Veterinarian
+                secondClinic = new Clinic
                 {
-                    FullName = "Uzm. Vet. Hekim Ahmet Kaya",
-                    Specialization = "Cerrahi",
-                    Biography = "Yumuşak doku ve ortopedik operasyonlar.",
-                    IsActive = true,
-                    ClinicId = clinic.Id
+                    Name = "VetRHTS Serdivan Şubesi",
+                    Address = "Bağlar Cad. No: 18, Serdivan",
+                    PhoneNumber = "0264 000 00 01",
+                    WorkingHours = "Hafta İçi 09:00 - 18:00"
                 };
-                context.Veterinarians.Add(vet1);
+                context.Clinics.Add(secondClinic);
+                await context.SaveChangesAsync();
             }
 
-            var vet2 = await context.Veterinarians.FirstOrDefaultAsync(v => v.FullName == "Uzm. Vet. Hekim Zeynep Demir");
-            if (vet2 == null)
+            var secondClinicService = await context.Services
+                .FirstOrDefaultAsync(s => s.Name == "Klinik Danışmanlık" && s.ClinicId == secondClinic.Id);
+            if (secondClinicService == null)
             {
-                vet2 = new Veterinarian
+                secondClinicService = new Service
                 {
-                    FullName = "Uzm. Vet. Hekim Zeynep Demir",
-                    Specialization = "İç Hastalıkları",
-                    Biography = "Dahili muayene, aşı takibi ve koruyucu hekimlik.",
+                    Name = "Klinik Danışmanlık",
+                    Description = "Şube bazlı ön değerlendirme ve danışmanlık hizmeti",
+                    DurationMinutes = 25,
+                    Price = 500m,
+                    ClinicId = secondClinic.Id
+                };
+                context.Services.Add(secondClinicService);
+                await context.SaveChangesAsync();
+            }
+
+            // 5. Veteriner Hekimler (Cerrahi, Küçük Hayvan, Dermatoloji)
+            async Task<Veterinarian> EnsureVetAsync(string fullName, string specialization, string biography)
+            {
+                var existing = await context.Veterinarians.FirstOrDefaultAsync(v => v.FullName == fullName);
+                if (existing != null)
+                {
+                    existing.Specialization = specialization;
+                    existing.Biography = biography;
+                    return existing;
+                }
+
+                var created = new Veterinarian
+                {
+                    FullName = fullName,
+                    Specialization = specialization,
+                    Biography = biography,
                     IsActive = true,
                     ClinicId = clinic.Id
                 };
-                context.Veterinarians.Add(vet2);
+                context.Veterinarians.Add(created);
+                return created;
             }
+
+            var vet1 = await EnsureVetAsync(
+                "Uzm. Vet. Hekim Ahmet Kaya",
+                "Cerrahi",
+                "Cerrahi müdahaleler, kısırlaştırma ve yumuşak doku operasyonları.");
+
+            var vet2 = await EnsureVetAsync(
+                "Uzm. Vet. Hekim Zeynep Demir",
+                "Küçük Hayvan",
+                "Kedi ve köpeklerde muayene, aşı takibi, diş temizliği ve koruyucu hekimlik.");
+
+            var vet3 = await EnsureVetAsync(
+                "Uzm. Vet. Hekim Mert Yılmaz",
+                "Dermatoloji",
+                "Deri ve tüy sağlığı muayeneleri ile tıraş ve bakım uygulamaları.");
 
             await context.SaveChangesAsync();
 
@@ -125,8 +187,12 @@ namespace VetKlinikRHTS.Data
             var links = new[]
             {
                 new VeterinarianService { VeterinarianId = vet1.Id, ServiceId = checkupService.Id },
+                new VeterinarianService { VeterinarianId = vet1.Id, ServiceId = neuteringService.Id },
                 new VeterinarianService { VeterinarianId = vet2.Id, ServiceId = checkupService.Id },
-                new VeterinarianService { VeterinarianId = vet2.Id, ServiceId = vaccineService.Id }
+                new VeterinarianService { VeterinarianId = vet2.Id, ServiceId = vaccineService.Id },
+                new VeterinarianService { VeterinarianId = vet2.Id, ServiceId = dentalService.Id },
+                new VeterinarianService { VeterinarianId = vet3.Id, ServiceId = checkupService.Id },
+                new VeterinarianService { VeterinarianId = vet3.Id, ServiceId = groomingService.Id }
             };
 
             foreach (var link in links)
@@ -159,7 +225,7 @@ namespace VetKlinikRHTS.Data
                     await context.SaveChangesAsync();
                 }
 
-                // 8. Randevular: vet1 -> 1 randevu, vet2 -> 3 randevu
+                // 8. Örnek Randevular
                 if (!await context.Appointments.AnyAsync())
                 {
                     var baseDate = DateTime.Today.AddDays(1);
@@ -169,7 +235,7 @@ namespace VetKlinikRHTS.Data
                         {
                             AppointmentDateTime = baseDate.AddHours(10),
                             Status = AppointmentStatus.Confirmed,
-                            Notes = "Ameliyat öncesi kontrol muayenesi",
+                            Notes = "Operasyon öncesi genel değerlendirme",
                             PetId = pet.Id,
                             VeterinarianId = vet1.Id,
                             ServiceId = checkupService.Id
@@ -196,7 +262,7 @@ namespace VetKlinikRHTS.Data
                         {
                             AppointmentDateTime = baseDate.AddHours(14),
                             Status = AppointmentStatus.Pending,
-                            Notes = "Kuduz aşısı randevusu",
+                            Notes = "Koruyucu aşı randevusu",
                             PetId = pet.Id,
                             VeterinarianId = vet2.Id,
                             ServiceId = vaccineService.Id

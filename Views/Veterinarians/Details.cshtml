@@ -1,0 +1,190 @@
+﻿@using VetKlinikRHTS.Models
+@model Veterinarian
+
+@{
+    ViewData["Title"] = Model.FullName;
+    var slots = ViewBag.Availabilities as List<VetAvailability> ?? new List<VetAvailability>();
+    var services = Model.VeterinarianServices
+        .Select(vs => vs.Service)
+        .Where(s => s != null)
+        .OrderBy(s => s!.Name)
+        .ToList();
+    bool isAdmin = User.IsInRole("Admin");
+
+    string DayNameTr(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => "Pazartesi",
+        DayOfWeek.Tuesday => "Salı",
+        DayOfWeek.Wednesday => "Çarşamba",
+        DayOfWeek.Thursday => "Perşembe",
+        DayOfWeek.Friday => "Cuma",
+        DayOfWeek.Saturday => "Cumartesi",
+        DayOfWeek.Sunday => "Pazar",
+        _ => day.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 fw-bold mb-1">@Model.FullName</h1>
+        <p class="text-secondary small mb-0">
+            @Model.Specialization • @(Model.Clinic?.Name ?? "Klinik belirtilmemiş")
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (isAdmin)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-vet-primary">Düzenle</a>
+        }
+        <a asp-action="Index" class="btn btn-vet-outline">Listeye Dön</a>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-1"></i> @successMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i> @errorMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="vet-card mb-3">
+            <div class="vet-card-header-bar">
+                <span>Hekim Bilgileri</span>
+                <span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">
+                    @(Model.IsActive ? "Aktif" : "Pasif")
+                </span>
+            </div>
+            <div class="p-3 small">
+                <div class="mb-2"><strong>Uzmanlık:</strong> @Model.Specialization</div>
+                <div class="mb-2"><strong>Klinik:</strong> @Model.Clinic?.Name</div>
+                <div class="mb-0">
+                    <strong>Hakkında:</strong>
+                    <p class="text-secondary mt-1 mb-0">@(Model.Biography ?? "Açıklama eklenmemiş.")</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="vet-card">
+            <div class="vet-card-header-bar">
+                <span>Verebildiği Hizmetler</span>
+            </div>
+            <div class="p-3 small">
+                @if (services.Count == 0)
+                {
+                    <span class="text-secondary">Henüz hizmet tanımlanmamış.</span>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var srv in services)
+                        {
+                            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                <span>@srv!.Name</span>
+                                <span class="text-secondary">@srv.DurationMinutes dk • @srv.Price.ToString("N2") ₺</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="vet-card">
+            <div class="vet-card-header-bar">
+                <span>Müsaitlik Saatleri</span>
+            </div>
+            <div class="p-3">
+                @if (isAdmin)
+                {
+                    <form asp-action="AddAvailability" method="post" class="row g-2 align-items-end mb-3 pb-3 border-bottom">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="veterinarianId" value="@Model.Id" />
+
+                        <div class="col-sm-4">
+                            <label class="form-label small fw-semibold">Gün</label>
+                            <select name="dayOfWeek" class="form-select form-select-sm" required>
+                                <option value="Monday">Pazartesi</option>
+                                <option value="Tuesday">Salı</option>
+                                <option value="Wednesday">Çarşamba</option>
+                                <option value="Thursday">Perşembe</option>
+                                <option value="Friday">Cuma</option>
+                                <option value="Saturday">Cumartesi</option>
+                                <option value="Sunday">Pazar</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label small fw-semibold">Başlangıç</label>
+                            <input type="time" name="startTime" value="09:00" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-sm-3">
+                            <label class="form-label small fw-semibold">Bitiş</label>
+                            <input type="time" name="endTime" value="17:00" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-sm-2">
+                            <button type="submit" class="btn btn-sm btn-vet-primary w-100">Ekle</button>
+                        </div>
+                    </form>
+                }
+
+                @if (slots.Count == 0)
+                {
+                    <p class="text-secondary small mb-0">Tanımlı müsaitlik saati bulunmuyor.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Gün</th>
+                                    <th>Saat Aralığı</th>
+                                    <th>Durum</th>
+                                    @if (isAdmin)
+                                    {
+                                        <th class="text-end">İşlem</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var slot in slots)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@DayNameTr(slot.DayOfWeek)</td>
+                                        <td>@slot.StartTime.ToString("HH:mm") - @slot.EndTime.ToString("HH:mm")</td>
+                                        <td>
+                                            <span class="badge @(slot.IsActive ? "bg-success-subtle text-success-emphasis" : "bg-secondary-subtle text-secondary-emphasis")">
+                                                @(slot.IsActive ? "Aktif" : "Pasif")
+                                            </span>
+                                        </td>
+                                        @if (isAdmin)
+                                        {
+                                            <td class="text-end">
+                                                <form asp-action="DeleteAvailability" asp-route-id="@slot.Id" method="post" class="d-inline"
+                                                      onsubmit="return confirm('Bu müsaitlik saatini silmek istediğinize emin misiniz?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                                </form>
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

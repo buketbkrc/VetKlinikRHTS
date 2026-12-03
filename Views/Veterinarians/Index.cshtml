@@ -1,0 +1,202 @@
+﻿@using VetKlinikRHTS.Models
+@model IEnumerable<Veterinarian>
+
+@{
+    ViewData["Title"] = "Veteriner Hekimler";
+    var clinics = ViewBag.Clinics as List<Clinic> ?? new List<Clinic>();
+    var specializations = ViewBag.Specializations as List<string> ?? new List<string>();
+    int? selectedClinicId = ViewBag.SelectedClinicId as int?;
+    string selectedSpec = ViewBag.SelectedSpecialization as string ?? string.Empty;
+    string searchTerm = ViewBag.SearchTerm as string ?? string.Empty;
+    var availMap = ViewBag.AvailabilitiesByVet as Dictionary<int, List<VetAvailability>> ?? new();
+    bool isAdmin = User.IsInRole("Admin");
+
+    string DayNameTr(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => "Pzt",
+        DayOfWeek.Tuesday => "Sal",
+        DayOfWeek.Wednesday => "Çar",
+        DayOfWeek.Thursday => "Per",
+        DayOfWeek.Friday => "Cum",
+        DayOfWeek.Saturday => "Cmt",
+        DayOfWeek.Sunday => "Paz",
+        _ => day.ToString()
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Veteriner Hekimler</h1>
+        <p class="text-secondary small mb-0">
+            Uzmanlık alanları, verebildikleri hizmetler ve çalışma saatlerini inceleyin.
+        </p>
+    </div>
+
+    @if (isAdmin)
+    {
+        <a asp-action="Create" class="btn btn-vet-primary">
+            <i class="bi bi-person-plus me-1"></i> Yeni Hekim Ekle
+        </a>
+    }
+</div>
+
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-1"></i> @successMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i> @errorMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+<div class="vet-card p-3 mb-4">
+    <form method="get" asp-action="Index" class="row g-2 align-items-center">
+        <div class="col-md-3">
+            <select name="clinicId" class="form-select form-select-sm">
+                <option value="">Tüm Klinikler</option>
+                @foreach (var c in clinics)
+                {
+                    <option value="@c.Id" selected="@(selectedClinicId == c.Id)">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="specialization" class="form-select form-select-sm">
+                <option value="">Tüm Uzmanlıklar</option>
+                @foreach (var spec in specializations)
+                {
+                    <option value="@spec" selected="@(string.Equals(selectedSpec, spec, StringComparison.OrdinalIgnoreCase))">@spec</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <input type="text" name="search" value="@searchTerm" class="form-control form-control-sm"
+                   placeholder="Hekim adı, uzmanlık veya hizmet ara..." />
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-vet-primary flex-grow-1">Filtrele</button>
+            @if (selectedClinicId.HasValue || !string.IsNullOrWhiteSpace(selectedSpec) || !string.IsNullOrWhiteSpace(searchTerm))
+            {
+                <a asp-action="Index" class="btn btn-sm btn-vet-outline">Sıfırla</a>
+            }
+        </div>
+    </form>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="vet-card p-4 text-center text-secondary">
+        Seçilen kriterlere uygun veteriner hekim bulunamadı.
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var vet in Model)
+        {
+            var services = vet.VeterinarianServices
+                .Select(vs => vs.Service)
+                .Where(s => s != null)
+                .OrderBy(s => s!.Name)
+                .ToList();
+
+            availMap.TryGetValue(vet.Id, out var slots);
+
+            <div class="col-md-6 col-lg-4">
+                <div class="vet-card d-flex flex-column">
+                    <div class="vet-card-header-bar">
+                        <span><i class="bi bi-person-badge me-1"></i> @vet.FullName</span>
+                        @if (vet.IsActive)
+                        {
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Aktif</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">Pasif</span>
+                        }
+                    </div>
+                    <div class="p-3 small flex-grow-1">
+                        <div class="mb-2">
+                            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
+                                @vet.Specialization
+                            </span>
+                            @if (vet.Clinic != null)
+                            {
+                                <span class="text-secondary ms-1">• @vet.Clinic.Name</span>
+                            }
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(vet.Biography))
+                        {
+                            <p class="text-secondary mb-2">@vet.Biography</p>
+                        }
+
+                        <div class="mb-2">
+                            <div class="fw-semibold text-dark mb-1">Hizmetler:</div>
+                            @if (services.Count == 0)
+                            {
+                                <span class="text-secondary">Hizmet atanmamış</span>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var srv in services)
+                                    {
+                                        <span class="badge bg-light text-dark border">@srv!.Name</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        <div>
+                            <div class="fw-semibold text-dark mb-1">Müsaitlik:</div>
+                            @if (slots == null || slots.Count == 0)
+                            {
+                                <span class="text-secondary">Saat tanımlanmamış</span>
+                            }
+                            else
+                            {
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var s in slots)
+                                    {
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                            @DayNameTr(s.DayOfWeek) @s.StartTime.ToString("HH:mm")-@s.EndTime.ToString("HH:mm")
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="px-3 pb-3 pt-2 border-top d-flex justify-content-between align-items-center gap-2">
+                        <a asp-action="Details" asp-route-id="@vet.Id" class="btn btn-sm btn-vet-outline">
+                            Detay &amp; Saatler
+                        </a>
+
+                        @if (isAdmin)
+                        {
+                            <div class="d-flex gap-1">
+                                <a asp-action="Edit" asp-route-id="@vet.Id" class="btn btn-sm btn-outline-secondary" title="Düzenle">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form asp-action="Delete" asp-route-id="@vet.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('Bu hekim kaydını silmek istediğinize emin misiniz?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Sil">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
