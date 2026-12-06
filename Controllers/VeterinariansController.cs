@@ -26,6 +26,7 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> Index(int? clinicId, string? specialization, string? search)
         {
             var query = _context.Veterinarians
+                .AsNoTracking()
                 .Include(v => v.Clinic)
                 .Include(v => v.VeterinarianServices)
                     .ThenInclude(vs => vs.Service)
@@ -58,18 +59,26 @@ namespace VetKlinikRHTS.Controllers
                 .ToListAsync();
 
             var vetIds = vets.Select(v => v.Id).ToList();
-            var availabilities = await _context.VetAvailabilities
-                .Where(a => vetIds.Contains(a.VeterinarianId) && a.IsActive)
-                .OrderBy(a => a.DayOfWeek)
-                .ThenBy(a => a.StartTime)
+            var availabilities = vetIds.Count > 0
+                ? await _context.VetAvailabilities
+                    .AsNoTracking()
+                    .Where(a => vetIds.Contains(a.VeterinarianId) && a.IsActive)
+                    .OrderBy(a => a.DayOfWeek)
+                    .ThenBy(a => a.StartTime)
+                    .ToListAsync()
+                : new List<VetAvailability>();
+
+            ViewBag.Clinics = await _context.Clinics
+                .AsNoTracking()
+                .OrderBy(c => c.Name)
                 .ToListAsync();
 
-            ViewBag.Clinics = await _context.Clinics.OrderBy(c => c.Name).ToListAsync();
-            ViewBag.Specializations = await _context.Veterinarians
+            ViewBag.Specializations = vets
                 .Select(v => v.Specialization)
+                .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Distinct()
                 .OrderBy(s => s)
-                .ToListAsync();
+                .ToList();
 
             ViewBag.SelectedClinicId = clinicId;
             ViewBag.SelectedSpecialization = specialization;
@@ -86,6 +95,7 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> Details(int id)
         {
             var vet = await _context.Veterinarians
+                .AsNoTracking()
                 .Include(v => v.Clinic)
                 .Include(v => v.VeterinarianServices)
                     .ThenInclude(vs => vs.Service)
@@ -97,6 +107,7 @@ namespace VetKlinikRHTS.Controllers
             }
 
             var availabilities = await _context.VetAvailabilities
+                .AsNoTracking()
                 .Where(a => a.VeterinarianId == vet.Id)
                 .OrderBy(a => a.DayOfWeek)
                 .ThenBy(a => a.StartTime)
@@ -111,7 +122,7 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> Create()
         {
             await PopulateFormLookupsAsync();
-            return View(new VeterinarianFormViewModel
+            return View("VeterinarianForm", new VeterinarianFormViewModel
             {
                 IsActive = true
             });
@@ -137,7 +148,7 @@ namespace VetKlinikRHTS.Controllers
             if (!ModelState.IsValid)
             {
                 await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
-                return View(vm);
+                return View("VeterinarianForm", vm);
             }
 
             var vet = new Veterinarian
@@ -153,7 +164,7 @@ namespace VetKlinikRHTS.Controllers
             _context.Veterinarians.Add(vet);
             await _context.SaveChangesAsync();
 
-            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds);
+            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds, vm.ClinicId);
             foreach (var serviceId in validServiceIds)
             {
                 _context.VeterinarianServices.Add(new VeterinarianService
@@ -173,6 +184,7 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> Edit(int id)
         {
             var vet = await _context.Veterinarians
+                .AsNoTracking()
                 .Include(v => v.VeterinarianServices)
                 .FirstOrDefaultAsync(v => v.Id == id);
 
@@ -182,6 +194,7 @@ namespace VetKlinikRHTS.Controllers
             }
 
             var availabilities = await _context.VetAvailabilities
+                .AsNoTracking()
                 .Where(a => a.VeterinarianId == vet.Id)
                 .OrderBy(a => a.DayOfWeek)
                 .ThenBy(a => a.StartTime)
@@ -201,7 +214,7 @@ namespace VetKlinikRHTS.Controllers
             };
 
             await PopulateFormLookupsAsync(vet.ClinicId, vet.UserId);
-            return View(vm);
+            return View("VeterinarianForm", vm);
         }
 
         // POST: /Veterinarians/Edit/5
@@ -238,12 +251,13 @@ namespace VetKlinikRHTS.Controllers
             if (!ModelState.IsValid)
             {
                 vm.ExistingAvailabilities = await _context.VetAvailabilities
+                    .AsNoTracking()
                     .Where(a => a.VeterinarianId == id)
                     .OrderBy(a => a.DayOfWeek)
                     .ThenBy(a => a.StartTime)
                     .ToListAsync();
                 await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
-                return View(vm);
+                return View("VeterinarianForm", vm);
             }
 
             vet.FullName = vm.FullName.Trim();
@@ -253,7 +267,7 @@ namespace VetKlinikRHTS.Controllers
             vet.ClinicId = vm.ClinicId;
             vet.UserId = string.IsNullOrWhiteSpace(vm.UserId) ? null : vm.UserId;
 
-            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds);
+            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds, vm.ClinicId);
             _context.VeterinarianServices.RemoveRange(vet.VeterinarianServices);
             foreach (var serviceId in validServiceIds)
             {
@@ -379,7 +393,7 @@ namespace VetKlinikRHTS.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task<List<int>> GetValidServiceIdsAsync(List<int>? requestedIds)
+        private async Task<List<int>> GetValidServiceIdsAsync(List<int>? requestedIds, int clinicId)
         {
             if (requestedIds == null || requestedIds.Count == 0)
             {
@@ -388,17 +402,22 @@ namespace VetKlinikRHTS.Controllers
 
             var distinctIds = requestedIds.Distinct().ToList();
             return await _context.Services
-                .Where(s => distinctIds.Contains(s.Id))
+                .AsNoTracking()
+                .Where(s => s.ClinicId == clinicId && distinctIds.Contains(s.Id))
                 .Select(s => s.Id)
                 .ToListAsync();
         }
 
         private async Task PopulateFormLookupsAsync(int? selectedClinicId = null, string? selectedUserId = null)
         {
-            var clinics = await _context.Clinics.OrderBy(c => c.Name).ToListAsync();
+            var clinics = await _context.Clinics
+                .AsNoTracking()
+                .OrderBy(c => c.Name)
+                .ToListAsync();
             ViewBag.ClinicList = new SelectList(clinics, "Id", "Name", selectedClinicId);
 
             ViewBag.AllServices = await _context.Services
+                .AsNoTracking()
                 .Include(s => s.Clinic)
                 .OrderBy(s => s.Name)
                 .ToListAsync();

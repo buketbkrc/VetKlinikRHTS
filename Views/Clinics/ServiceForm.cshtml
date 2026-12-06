@@ -1,18 +1,28 @@
 ﻿@model VetKlinikRHTS.Models.Service
 
 @{
-    ViewData["Title"] = "Yeni Hizmet Ekle";
+    bool isEdit = Model.Id > 0;
+    string actionName = isEdit ? "EditService" : "CreateService";
+    string pageTitle = isEdit ? "Hizmet Düzenle" : "Yeni Hizmet Ekle";
+    string submitText = isEdit ? "Güncelle" : "Kaydet";
+    string iconClass = isEdit ? "bi-pencil-square" : "bi-plus-circle";
+
+    ViewData["Title"] = pageTitle;
 }
 
 <div class="row justify-content-center">
     <div class="col-lg-7">
         <div class="vet-card">
             <div class="vet-card-header-bar">
-                <span><i class="bi bi-plus-circle me-1"></i> Yeni Hizmet Ekle</span>
+                <span><i class="bi @iconClass me-1"></i> @pageTitle</span>
             </div>
             <div class="p-4">
-                <form asp-action="CreateService" method="post">
+                <form asp-action="@actionName" asp-route-id="@(isEdit ? Model.Id : null)" method="post">
                     @Html.AntiForgeryToken()
+                    @if (isEdit)
+                    {
+                        <input type="hidden" asp-for="Id" />
+                    }
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
 
                     <div class="mb-3">
@@ -50,7 +60,7 @@
                     </div>
 
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-vet-primary">Kaydet</button>
+                        <button type="submit" class="btn btn-vet-primary">@submitText</button>
                         <a asp-action="Index" class="btn btn-vet-outline">Listeye Dön</a>
                     </div>
                 </form>

@@ -9,6 +9,22 @@
     <a asp-action="Create" class="btn btn-vet-primary">Yeni Evcil Hayvan Ekle</a>
 </div>
 
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-1"></i> @successMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i> @errorMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
 @if (!Model.Any())
 {
     <div class="vet-card p-4 text-center text-secondary">
@@ -27,6 +43,7 @@ else
                         <th>Irk</th>
                         <th>Doğum Tarihi</th>
                         <th>Kilo (kg)</th>
+                        <th class="text-end">İşlemler</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -36,8 +53,16 @@ else
                             <td class="fw-semibold">@pet.Name</td>
                             <td>@pet.Species</td>
                             <td>@pet.Breed</td>
-                            <td>@pet.BirthDate</td>
+                            <td>@(pet.BirthDate.HasValue ? pet.BirthDate.Value.ToString("dd.MM.yyyy") : "-")</td>
                             <td>@pet.WeightKg</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Edit" asp-route-id="@pet.Id" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                                <form asp-action="Delete" asp-route-id="@pet.Id" method="post" class="d-inline"
+                                      onsubmit="return confirm('Bu evcil hayvan kaydını silmek istediğinize emin misiniz?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            </td>
                         </tr>
                     }
                 </tbody>

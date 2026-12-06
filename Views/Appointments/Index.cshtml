@@ -3,7 +3,9 @@
 @using System.ComponentModel.DataAnnotations
 
 @{
-    ViewData["Title"] = "Randevularım";
+    var isAdmin = User.IsInRole("Admin");
+    var currentFilter = ViewBag.StatusFilter as AppointmentStatus?;
+    ViewData["Title"] = isAdmin ? "Randevu Yönetimi" : "Randevularım";
 
     string GetStatusText(AppointmentStatus status)
     {
@@ -23,15 +25,51 @@
     };
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="h4 fw-bold mb-0">Randevularım</h1>
-    <a asp-action="Create" class="btn btn-vet-primary">Yeni Randevu Al</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h1 class="h4 fw-bold mb-0">@ViewData["Title"]</h1>
+    @if (!isAdmin)
+    {
+        <a asp-action="Create" class="btn btn-vet-primary">Yeni Randevu Al</a>
+    }
 </div>
+
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle me-1"></i> @successMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string errorMsg)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle me-1"></i> @errorMsg
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+
+@if (isAdmin)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a asp-action="Index"
+           class="btn btn-sm @(currentFilter == null ? "btn-dark" : "btn-outline-secondary")">
+            Tümü
+        </a>
+        @foreach (AppointmentStatus st in Enum.GetValues(typeof(AppointmentStatus)))
+        {
+            <a asp-action="Index" asp-route-statusFilter="@st"
+               class="btn btn-sm @(currentFilter == st ? "btn-dark" : "btn-outline-secondary")">
+                @GetStatusText(st)
+            </a>
+        }
+    </div>
+}
 
 @if (!Model.Any())
 {
     <div class="vet-card p-4 text-center text-secondary">
-        Henüz oluşturulmuş bir randevunuz bulunmuyor.
+        @(isAdmin ? "Seçili filtreye uygun randevu bulunmuyor." : "Henüz oluşturulmuş bir randevunuz bulunmuyor.")
     </div>
 }
 else
@@ -47,6 +85,7 @@ else
                         <th>Hizmet</th>
                         <th>Durum</th>
                         <th>Notlar</th>
+                        <th class="text-end">İşlemler</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -61,6 +100,64 @@ else
                                 <span class="badge @GetBadgeClass(item.Status)">@GetStatusText(item.Status)</span>
                             </td>
                             <td>@(string.IsNullOrWhiteSpace(item.Notes) ? "-" : item.Notes)</td>
+                            <td class="text-end">
+                                @if (isAdmin)
+                                {
+                                    <div class="d-inline-flex gap-1">
+                                        @if (item.Status == AppointmentStatus.Pending)
+                                        {
+                                            <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="newStatus" value="@AppointmentStatus.Confirmed" />
+                                                <input type="hidden" name="statusFilter" value="@currentFilter" />
+                                                <button type="submit" class="btn btn-sm btn-success">Onayla</button>
+                                            </form>
+                                        }
+                                        @if (item.Status == AppointmentStatus.Confirmed)
+                                        {
+                                            <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="newStatus" value="@AppointmentStatus.Completed" />
+                                                <input type="hidden" name="statusFilter" value="@currentFilter" />
+                                                <button type="submit" class="btn btn-sm btn-primary">Tamamla</button>
+                                            </form>
+                                        }
+                                        @if (item.Status == AppointmentStatus.Pending || item.Status == AppointmentStatus.Confirmed)
+                                        {
+                                            <form asp-action="UpdateStatus" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Bu randevuyu iptal etmek istediğinize emin misiniz?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="newStatus" value="@AppointmentStatus.Cancelled" />
+                                                <input type="hidden" name="statusFilter" value="@currentFilter" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">İptal Et</button>
+                                            </form>
+                                        }
+                                        @if (item.Status == AppointmentStatus.Completed || item.Status == AppointmentStatus.Cancelled)
+                                        {
+                                            <span class="text-secondary small">-</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    @if (item.Status == AppointmentStatus.Pending)
+                                    {
+                                        <form asp-action="Cancel" method="post" class="d-inline"
+                                              onsubmit="return confirm('Randevunuzu iptal etmek istediğinize emin misiniz?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">İptal Et</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-secondary small">-</span>
+                                    }
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

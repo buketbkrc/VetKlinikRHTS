@@ -145,7 +145,7 @@
             @if (!isClinicFiltered)
             {
                 <p class="text-secondary small mb-0 mt-1">
-                    Şube bazlı süre ve ücret bilgilerini görmek için yukarıdan bir kliniğin <strong>Hizmetlerini Gör</strong> butonuna tıklayın.
+                    Şube bazlı süre, ücret ve düzenleme/silme işlemleri için yukarıdan bir kliniğin <strong>Hizmetlerini Gör</strong> butonuna tıklayın.
                 </p>
             }
         </div>
@@ -171,23 +171,23 @@
                 <thead class="table-light">
                     <tr>
                         <th style="width: 22%;">Hizmet</th>
-                        <th style="width: @(isClinicFiltered ? (isAdmin ? "34%" : "42%") : (isAdmin ? "64%" : "78%"));">Açıklama</th>
+                        <th style="width: @(isClinicFiltered ? (isAdmin ? "28%" : "42%") : "78%");">Açıklama</th>
                         @if (isClinicFiltered)
                         {
                             <th style="width: 18%;">Klinik</th>
                             <th class="text-nowrap" style="width: 8%;">Süre</th>
                             <th class="text-nowrap" style="width: 10%;">Ücret</th>
-                        }
-                        @if (isAdmin)
-                        {
-                            <th class="text-end text-nowrap" style="width: @(isClinicFiltered ? "8%" : "14%");">İşlemler</th>
+                            @if (isAdmin)
+                            {
+                                <th class="text-end text-nowrap" style="width: 14%;">İşlemler</th>
+                            }
                         }
                     </tr>
                 </thead>
                 <tbody>
                     @if (displayServices.Count == 0)
                     {
-                        int colCount = 2 + (isClinicFiltered ? 3 : 0) + (isAdmin ? 1 : 0);
+                        int colCount = 2 + (isClinicFiltered ? 3 + (isAdmin ? 1 : 0) : 0);
                         <tr>
                             <td colspan="@colCount" class="text-center text-secondary py-4">
                                 Kriterlere uygun hizmet kaydı bulunamadı.
@@ -210,19 +210,19 @@
                                         </span>
                                     </td>
                                     <td class="fw-semibold text-nowrap">@item.Price.ToString("N2") ₺</td>
-                                }
-                                @if (isAdmin)
-                                {
-                                    <td class="text-end text-nowrap">
-                                        <a asp-action="EditService" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
-                                            Düzenle
-                                        </a>
-                                        <form asp-action="DeleteService" asp-route-id="@item.Id" method="post" class="d-inline"
-                                              onsubmit="return confirm('Bu hizmeti silmek istediğinize emin misiniz?');">
-                                            @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
-                                        </form>
-                                    </td>
+                                    @if (isAdmin)
+                                    {
+                                        <td class="text-end text-nowrap">
+                                            <a asp-action="EditService" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
+                                                Düzenle
+                                            </a>
+                                            <form asp-action="DeleteService" asp-route-id="@item.Id" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Bu hizmeti silmek istediğinize emin misiniz?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                            </form>
+                                        </td>
+                                    }
                                 }
                             </tr>
                         }

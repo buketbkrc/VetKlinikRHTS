@@ -21,10 +21,12 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> Index(int? clinicId, string? search)
         {
             var clinics = await _context.Clinics
+                .AsNoTracking()
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
             var servicesQuery = _context.Services
+                .AsNoTracking()
                 .Include(s => s.Clinic)
                 .AsQueryable();
 
@@ -57,7 +59,7 @@ namespace VetKlinikRHTS.Controllers
         [Authorize(Roles = "Admin")]
         public IActionResult CreateClinic()
         {
-            return View(new Clinic());
+            return View("ClinicForm", new Clinic());
         }
 
         // POST: /Clinics/CreateClinic
@@ -68,7 +70,7 @@ namespace VetKlinikRHTS.Controllers
         {
             if (!ModelState.IsValid)
             {
-                return View(clinic);
+                return View("ClinicForm", clinic);
             }
 
             _context.Clinics.Add(clinic);
@@ -87,7 +89,7 @@ namespace VetKlinikRHTS.Controllers
                 return NotFound();
             }
 
-            return View(clinic);
+            return View("ClinicForm", clinic);
         }
 
         // POST: /Clinics/EditClinic/5
@@ -103,7 +105,7 @@ namespace VetKlinikRHTS.Controllers
 
             if (!ModelState.IsValid)
             {
-                return View(clinic);
+                return View("ClinicForm", clinic);
             }
 
             try
@@ -157,7 +159,7 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> CreateService(int? clinicId)
         {
             await PopulateClinicsDropDown(clinicId);
-            return View(new Service
+            return View("ServiceForm", new Service
             {
                 ClinicId = clinicId ?? 0,
                 DurationMinutes = 30
@@ -178,7 +180,7 @@ namespace VetKlinikRHTS.Controllers
             if (!ModelState.IsValid)
             {
                 await PopulateClinicsDropDown(service.ClinicId);
-                return View(service);
+                return View("ServiceForm", service);
             }
 
             _context.Services.Add(service);
@@ -198,7 +200,7 @@ namespace VetKlinikRHTS.Controllers
             }
 
             await PopulateClinicsDropDown(service.ClinicId);
-            return View(service);
+            return View("ServiceForm", service);
         }
 
         // POST: /Clinics/EditService/5
@@ -220,7 +222,7 @@ namespace VetKlinikRHTS.Controllers
             if (!ModelState.IsValid)
             {
                 await PopulateClinicsDropDown(service.ClinicId);
-                return View(service);
+                return View("ServiceForm", service);
             }
 
             try
@@ -277,6 +279,7 @@ namespace VetKlinikRHTS.Controllers
         private async Task PopulateClinicsDropDown(int? selectedId = null)
         {
             var clinics = await _context.Clinics
+                .AsNoTracking()
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
