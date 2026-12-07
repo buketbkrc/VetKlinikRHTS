@@ -59,11 +59,15 @@
                                 @(User.IsInRole("Admin") ? "Randevu Yönetimi" : "Randevular")
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link vet-nav-link" href="#moduller">
-                                Aşı Takibi <span class="vet-badge-soon">Yakında</span>
-                            </a>
-                        </li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link vet-nav-link @(currentController == "Vaccinations" ? "active" : "")"
+                                   asp-controller="Vaccinations" asp-action="Index">
+                                    Aşı Takibi
+                                </a>
+                            </li>
+                        }
                     </ul>
 
                     <div class="d-flex align-items-center gap-2 flex-shrink-0">

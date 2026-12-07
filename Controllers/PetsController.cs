@@ -7,7 +7,7 @@ using VetKlinikRHTS.Models;
 
 namespace VetKlinikRHTS.Controllers
 {
-    [Authorize(Roles = "Üye")]
+    [Authorize(Roles = "Üye,Veteriner,Admin")]
     public class PetsController : Controller
     {
         private readonly VetKlinikDbContext _context;
@@ -25,12 +25,23 @@ namespace VetKlinikRHTS.Controllers
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
 
-            var pets = await _context.Pets
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
+
+            var query = _context.Pets
                 .AsNoTracking()
-                .Where(p => p.OwnerId == userId)
+                .Include(p => p.Owner)
+                .AsQueryable();
+
+            if (!isStaff)
+            {
+                query = query.Where(p => p.OwnerId == userId);
+            }
+
+            var pets = await query
                 .OrderBy(p => p.Name)
                 .ToListAsync();
 
+            ViewBag.IsStaff = isStaff;
             return View(pets);
         }
 
@@ -70,8 +81,9 @@ namespace VetKlinikRHTS.Controllers
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
 
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
             var pet = await _context.Pets
-                .FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == userId);
+                .FirstOrDefaultAsync(p => p.Id == id && (isStaff || p.OwnerId == userId));
 
             if (pet == null)
                 return NotFound();
@@ -90,13 +102,14 @@ namespace VetKlinikRHTS.Controllers
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
 
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
             var existingPet = await _context.Pets
-                .FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == userId);
+                .FirstOrDefaultAsync(p => p.Id == id && (isStaff || p.OwnerId == userId));
 
             if (existingPet == null)
                 return NotFound();
 
-            model.OwnerId = userId;
+            model.OwnerId = existingPet.OwnerId;
             ModelState.Remove(nameof(Pet.OwnerId));
 
             if (!ModelState.IsValid)
@@ -121,8 +134,9 @@ namespace VetKlinikRHTS.Controllers
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
 
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
             var pet = await _context.Pets
-                .FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == userId);
+                .FirstOrDefaultAsync(p => p.Id == id && (isStaff || p.OwnerId == userId));
 
             if (pet == null)
                 return NotFound();
@@ -134,6 +148,14 @@ namespace VetKlinikRHTS.Controllers
             {
                 TempData["ErrorMessage"] = "Bu evcil hayvana ait randevu kayıtları bulunduğu için silinemez.";
                 return RedirectToAction(nameof(Index));
+            }
+
+            var vaccines = await _context.VaccineRecords
+                .Where(v => v.PetId == id)
+                .ToListAsync();
+            if (vaccines.Count > 0)
+            {
+                _context.VaccineRecords.RemoveRange(vaccines);
             }
 
             _context.Pets.Remove(pet);

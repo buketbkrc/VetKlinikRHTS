@@ -20,10 +20,14 @@ namespace VetKlinikRHTS.Controllers
             _userManager = userManager;
         }
 
-        [Authorize(Roles = "Üye,Admin")]
         public async Task<IActionResult> Index(AppointmentStatus? statusFilter = null)
         {
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+                return Challenge();
+
             var isAdmin = User.IsInRole("Admin");
+            var isVet = User.IsInRole("Veteriner");
 
             var query = _context.Appointments
                 .AsNoTracking()
@@ -32,9 +36,20 @@ namespace VetKlinikRHTS.Controllers
                 .Include(a => a.Service)
                 .AsQueryable();
 
-            if (!isAdmin)
+            if (isVet && !isAdmin)
             {
-                var userId = _userManager.GetUserId(User);
+                var vetId = await _context.Veterinarians
+                    .AsNoTracking()
+                    .Where(v => v.UserId == userId)
+                    .Select(v => (int?)v.Id)
+                    .FirstOrDefaultAsync();
+
+                query = vetId.HasValue
+                    ? query.Where(a => a.VeterinarianId == vetId.Value)
+                    : query.Where(_ => false);
+            }
+            else if (!isAdmin)
+            {
                 query = query.Where(a => a.Pet != null && a.Pet.OwnerId == userId);
             }
 
@@ -155,7 +170,7 @@ namespace VetKlinikRHTS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin,Veteriner")]
         public async Task<IActionResult> UpdateStatus(int id, AppointmentStatus newStatus, AppointmentStatus? statusFilter = null)
         {
             var appointment = await _context.Appointments.FindAsync(id);

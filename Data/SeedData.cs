@@ -125,14 +125,60 @@ namespace VetKlinikRHTS.Data
 
             // 5. Veteriner Hekimler
             var existingVets = await context.Veterinarians.ToListAsync();
-            Veterinarian EnsureVet(string fullName, string specialization, string biography, int clinicId)
+
+            static string ToVetEmail(string fullName)
+            {
+                var slug = string.Join(".", fullName
+                    .ToLowerInvariant()
+                    .Replace("uzm. vet. hekim", "")
+                    .Replace("vet. hekim", "")
+                    .Replace("ı", "i").Replace("ğ", "g").Replace("ü", "u")
+                    .Replace("ş", "s").Replace("ö", "o").Replace("ç", "c")
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(p => p.Length > 0));
+
+                return $"{(string.IsNullOrWhiteSpace(slug) ? "hekim" : slug)}@vetrhts.local";
+            }
+
+            async Task<string?> EnsureVetUserIdAsync(string fullName, string? existingUserId)
+            {
+                if (!string.IsNullOrWhiteSpace(existingUserId))
+                    return existingUserId;
+
+                var email = ToVetEmail(fullName);
+                var vetUser = await userManager.FindByEmailAsync(email);
+                if (vetUser == null)
+                {
+                    vetUser = new ApplicationUser
+                    {
+                        UserName = email,
+                        Email = email,
+                        FullName = fullName,
+                        EmailConfirmed = true
+                    };
+
+                    var result = await userManager.CreateAsync(vetUser, "VetRhts123!");
+                    if (!result.Succeeded)
+                        return null;
+                }
+
+                if (!await userManager.IsInRoleAsync(vetUser, "Veteriner"))
+                    await userManager.AddToRoleAsync(vetUser, "Veteriner");
+
+                return vetUser.Id;
+            }
+
+            async Task<Veterinarian> EnsureVetAsync(string fullName, string specialization, string biography, int clinicId)
             {
                 var found = existingVets.FirstOrDefault(v => v.FullName == fullName);
+                var userId = await EnsureVetUserIdAsync(fullName, found?.UserId);
+
                 if (found != null)
                 {
                     found.Specialization = specialization;
                     found.Biography = biography;
                     found.ClinicId = clinicId;
+                    found.UserId = userId;
                     return found;
                 }
 
@@ -142,18 +188,17 @@ namespace VetKlinikRHTS.Data
                     Specialization = specialization,
                     Biography = biography,
                     IsActive = true,
-                    ClinicId = clinicId
+                    ClinicId = clinicId,
+                    UserId = userId
                 };
                 context.Veterinarians.Add(created);
                 existingVets.Add(created);
                 return created;
             }
 
-            var vet1 = EnsureVet("Uzm. Vet. Hekim Ahmet Kaya", "Cerrahi", "Cerrahi müdahaleler, kısırlaştırma ve yumuşak doku operasyonları.", clinic.Id);
-            var vet2 = EnsureVet("Uzm. Vet. Hekim Zeynep Demir", "Küçük Hayvan", "Kedi ve köpeklerde muayene, aşı takibi, diş temizliği ve koruyucu hekimlik.", clinic.Id);
-            var vet3 = EnsureVet("Uzm. Vet. Hekim Mert Yılmaz", "Dermatoloji", "Deri ve tüy sağlığı muayeneleri ile tıraş ve bakım uygulamaları.", clinic.Id);
-
-            await context.SaveChangesAsync();
+            var vet1 = await EnsureVetAsync("Uzm. Vet. Hekim Ahmet Kaya", "Cerrahi", "Cerrahi müdahaleler, kısırlaştırma ve yumuşak doku operasyonları.", clinic.Id);
+            var vet2 = await EnsureVetAsync("Uzm. Vet. Hekim Zeynep Demir", "Küçük Hayvan", "Kedi ve köpeklerde muayene, aşı takibi, diş temizliği ve koruyucu hekimlik.", clinic.Id);
+            var vet3 = await EnsureVetAsync("Uzm. Vet. Hekim Mert Yılmaz", "Dermatoloji", "Deri ve tüy sağlığı muayeneleri ile tıraş ve bakım uygulamaları.", clinic.Id);
 
             // 6. Hekim - Hizmet eşleşmeleri
             var existingLinks = await context.VeterinarianServices.ToListAsync();
@@ -209,11 +254,17 @@ namespace VetKlinikRHTS.Data
             await context.SaveChangesAsync();
 
             // 8. Örnek Hasta ve Randevular
-            var owner = memberUser ?? adminUser;
+            var targetEmail = "uye@gmail.com";
+            var owner = await userManager.FindByEmailAsync(targetEmail) ?? memberUser ?? adminUser;
             if (owner != null)
             {
-                var pet = await context.Pets.FirstOrDefaultAsync(p => p.Name == "Pamuk" && p.OwnerId == owner.Id);
-                if (pet == null)
+                var pet = await context.Pets.FirstOrDefaultAsync(p => p.Name == "Pamuk");
+                if (pet != null && pet.OwnerId != owner.Id)
+                {
+                    pet.OwnerId = owner.Id;
+                    await context.SaveChangesAsync();
+                }
+                else if (pet == null)
                 {
                     pet = new Pet
                     {

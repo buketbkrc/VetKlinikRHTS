@@ -12,13 +12,16 @@ namespace VetKlinikRHTS.Controllers
     {
         private readonly VetKlinikDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly RoleManager<IdentityRole> _roleManager;
 
         public VeterinariansController(
             VetKlinikDbContext context,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            RoleManager<IdentityRole> roleManager)
         {
             _context = context;
             _userManager = userManager;
+            _roleManager = roleManager;
         }
 
         // GET: /Veterinarians
@@ -151,6 +154,50 @@ namespace VetKlinikRHTS.Controllers
                 return View("VeterinarianForm", vm);
             }
 
+            string? assignedUserId = string.IsNullOrWhiteSpace(vm.UserId) ? null : vm.UserId.Trim();
+
+            if (assignedUserId == null)
+            {
+                if (!await _roleManager.RoleExistsAsync("Veteriner"))
+                {
+                    await _roleManager.CreateAsync(new IdentityRole("Veteriner"));
+                }
+
+                var slug = string.Join(".", vm.FullName
+                    .ToLowerInvariant()
+                    .Replace("uzm. vet. hekim", "")
+                    .Replace("vet. hekim", "")
+                    .Replace("ı", "i").Replace("ğ", "g").Replace("ü", "u")
+                    .Replace("ş", "s").Replace("ö", "o").Replace("ç", "c")
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(p => p.Length > 0));
+
+                var basePrefix = string.IsNullOrWhiteSpace(slug) ? "hekim" : slug;
+                var email = $"{basePrefix}@vetrhts.local";
+                var counter = 1;
+
+                while (await _userManager.FindByEmailAsync(email) != null)
+                {
+                    email = $"{basePrefix}{counter}@vetrhts.local";
+                    counter++;
+                }
+
+                var vetUser = new ApplicationUser
+                {
+                    UserName = email,
+                    Email = email,
+                    FullName = vm.FullName.Trim(),
+                    EmailConfirmed = true
+                };
+
+                var userResult = await _userManager.CreateAsync(vetUser, "VetRhts123!");
+                if (userResult.Succeeded)
+                {
+                    await _userManager.AddToRoleAsync(vetUser, "Veteriner");
+                    assignedUserId = vetUser.Id;
+                }
+            }
+
             var vet = new Veterinarian
             {
                 FullName = vm.FullName.Trim(),
@@ -158,7 +205,7 @@ namespace VetKlinikRHTS.Controllers
                 Biography = string.IsNullOrWhiteSpace(vm.Biography) ? null : vm.Biography.Trim(),
                 IsActive = vm.IsActive,
                 ClinicId = vm.ClinicId,
-                UserId = string.IsNullOrWhiteSpace(vm.UserId) ? null : vm.UserId
+                UserId = assignedUserId
             };
 
             _context.Veterinarians.Add(vet);
