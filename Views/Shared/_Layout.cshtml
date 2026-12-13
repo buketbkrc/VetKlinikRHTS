@@ -67,6 +67,15 @@
                                     Aşı Takibi
                                 </a>
                             </li>
+                            @if (User.IsInRole("Admin") || User.IsInRole("Veteriner"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link vet-nav-link @(currentController == "Reports" ? "active" : "")"
+                                       asp-controller="Reports" asp-action="Index">
+                                        Raporlar
+                                    </a>
+                                </li>
+                            }
                         }
                     </ul>
 

@@ -113,15 +113,16 @@
         </div>
 
         <div class="col-md-6 col-lg-4">
-            <div class="vet-card">
-                <div class="vet-card-header-bar">
-                    <span><i class="bi bi-cpu me-1"></i> Raporlama &amp; Asistan</span>
-                    <span class="vet-badge-soon">Hazırlanıyor</span>
+            <a asp-controller="Reports" asp-action="Index" class="text-decoration-none d-block h-100 text-reset">
+                <div class="vet-card">
+                    <div class="vet-card-header-bar">
+                        <span><i class="bi bi-bar-chart-line me-1"></i> Raporlama &amp; CSV</span>
+                    </div>
+                    <div class="p-3 small text-secondary">
+                        Hekim bazlı randevu/gelir özetleri, yaklaşan/gecikmiş aşı takibi ve CSV dışa aktarma ekranı.
+                    </div>
                 </div>
-                <div class="p-3 small text-secondary">
-                    REST API ile filtreleme/raporlama uçları ve yapay zekâ asistanı için MCP sunucu entegrasyonu.
-                </div>
-            </div>
+            </a>
         </div>
     </div>
 </section>

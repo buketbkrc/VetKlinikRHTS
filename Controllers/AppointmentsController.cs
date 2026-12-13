@@ -179,6 +179,21 @@ namespace VetKlinikRHTS.Controllers
                 TempData["ErrorMessage"] = "Randevu bulunamadı.";
                 return RedirectToAction(nameof(Index), new { statusFilter });
             }
+            if (!User.IsInRole("Admin"))
+            {
+                var userId = _userManager.GetUserId(User);
+                var vetId = await _context.Veterinarians
+                    .AsNoTracking()
+                    .Where(v => v.UserId == userId)
+                    .Select(v => (int?)v.Id)
+                    .FirstOrDefaultAsync();
+
+                if (!vetId.HasValue || appointment.VeterinarianId != vetId.Value)
+                {
+                    TempData["ErrorMessage"] = "Yalnızca kendi randevularınızın durumunu güncelleyebilirsiniz.";
+                    return RedirectToAction(nameof(Index), new { statusFilter });
+                }
+            }
 
             bool isValidTransition = (appointment.Status, newStatus) switch
             {

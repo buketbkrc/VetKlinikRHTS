@@ -4,6 +4,8 @@
 
 @{
     var isAdmin = User.IsInRole("Admin");
+    var isVet = User.IsInRole("Veteriner");
+    var canManageStatus = isAdmin || isVet;
     var currentFilter = ViewBag.StatusFilter as AppointmentStatus?;
     ViewData["Title"] = isAdmin ? "Randevu Yönetimi" : "Randevularım";
 
@@ -101,7 +103,7 @@ else
                             </td>
                             <td>@(string.IsNullOrWhiteSpace(item.Notes) ? "-" : item.Notes)</td>
                             <td class="text-end">
-                                @if (isAdmin)
+                                @if (canManageStatus)
                                 {
                                     <div class="d-inline-flex gap-1">
                                         @if (item.Status == AppointmentStatus.Pending)
