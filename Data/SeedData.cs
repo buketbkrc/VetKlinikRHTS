@@ -253,18 +253,12 @@ namespace VetKlinikRHTS.Data
 
             await context.SaveChangesAsync();
 
-            // 8. Örnek Hasta ve Randevular
-            var targetEmail = "uye@gmail.com";
-            var owner = await userManager.FindByEmailAsync(targetEmail) ?? memberUser ?? adminUser;
+            // 8. Örnek Hasta, Randevular ve Aşı Kayıtları
+            var owner = memberUser ?? adminUser;
             if (owner != null)
             {
                 var pet = await context.Pets.FirstOrDefaultAsync(p => p.Name == "Pamuk");
-                if (pet != null && pet.OwnerId != owner.Id)
-                {
-                    pet.OwnerId = owner.Id;
-                    await context.SaveChangesAsync();
-                }
-                else if (pet == null)
+                if (pet == null)
                 {
                     pet = new Pet
                     {
@@ -273,20 +267,41 @@ namespace VetKlinikRHTS.Data
                         Breed = "Tekir",
                         BirthDate = new DateOnly(2024, 5, 10),
                         WeightKg = 4.2m,
+                        MicrochipNumber = "900118000542310",
+                        Notes = "Yıllık aşı takibi devam ediyor.",
                         OwnerId = owner.Id
                     };
                     context.Pets.Add(pet);
                     await context.SaveChangesAsync();
                 }
 
+                static DateTime NextWeekday(DayOfWeek day)
+                {
+                    var date = DateTime.Today.AddDays(1);
+                    while (date.DayOfWeek != day)
+                        date = date.AddDays(1);
+                    return date;
+                }
+
                 if (!await context.Appointments.AnyAsync())
                 {
-                    var upcomingDay = DateTime.Today.AddDays(2);
+                    var nextMonday = NextWeekday(DayOfWeek.Monday);
+                    var nextTuesday = NextWeekday(DayOfWeek.Tuesday);
 
                     context.Appointments.AddRange(
                         new Appointment
                         {
-                            AppointmentDateTime = upcomingDay.AddHours(10),
+                            AppointmentDateTime = DateTime.Today.AddDays(-2).AddHours(10),
+                            Status = AppointmentStatus.Completed,
+                            Notes = "Yıllık kontrol ve aşı",
+                            ExaminationNote = "Genel sağlık durumu iyi, karma aşı uygulandı.",
+                            PetId = pet.Id,
+                            VeterinarianId = vet2.Id,
+                            ServiceId = vaccineService.Id
+                        },
+                        new Appointment
+                        {
+                            AppointmentDateTime = nextMonday.AddHours(10),
                             Status = AppointmentStatus.Confirmed,
                             Notes = "Operasyon öncesi genel değerlendirme",
                             PetId = pet.Id,
@@ -295,30 +310,48 @@ namespace VetKlinikRHTS.Data
                         },
                         new Appointment
                         {
-                            AppointmentDateTime = upcomingDay.AddHours(9),
-                            Status = AppointmentStatus.Completed,
-                            Notes = "Karma aşı tamamlandı",
-                            PetId = pet.Id,
-                            VeterinarianId = vet2.Id,
-                            ServiceId = vaccineService.Id
-                        },
-                        new Appointment
-                        {
-                            AppointmentDateTime = upcomingDay.AddHours(11),
-                            Status = AppointmentStatus.Confirmed,
-                            Notes = "Genel sağlık kontrolü",
-                            PetId = pet.Id,
-                            VeterinarianId = vet2.Id,
-                            ServiceId = checkupService.Id
-                        },
-                        new Appointment
-                        {
-                            AppointmentDateTime = upcomingDay.AddHours(14),
+                            AppointmentDateTime = nextTuesday.AddHours(11),
                             Status = AppointmentStatus.Pending,
-                            Notes = "Koruyucu aşı randevusu",
+                            Notes = "Diş kontrolü talebi",
                             PetId = pet.Id,
                             VeterinarianId = vet2.Id,
-                            ServiceId = vaccineService.Id
+                            ServiceId = dentalService.Id
+                        }
+                    );
+
+                    await context.SaveChangesAsync();
+                }
+
+                if (!await context.VaccineRecords.AnyAsync())
+                {
+                    var today = DateOnly.FromDateTime(DateTime.Today);
+                    context.VaccineRecords.AddRange(
+                        new VaccineRecord
+                        {
+                            PetId = pet.Id,
+                            VaccineName = "Karma Aşı",
+                            AdministeredDate = today.AddMonths(-11),
+                            NextDueDate = today.AddDays(14),
+                            BatchNumber = "LOT-2026-KM1",
+                            Notes = "Tekrar dozu yaklaşıyor."
+                        },
+                        new VaccineRecord
+                        {
+                            PetId = pet.Id,
+                            VaccineName = "Kuduz Aşısı",
+                            AdministeredDate = today.AddMonths(-13),
+                            NextDueDate = today.AddDays(-10),
+                            BatchNumber = "LOT-2025-KD4",
+                            Notes = "Hatırlatma dozu gecikmiş."
+                        },
+                        new VaccineRecord
+                        {
+                            PetId = pet.Id,
+                            VaccineName = "İç-Dış Parazit",
+                            AdministeredDate = today.AddDays(-20),
+                            NextDueDate = today.AddDays(70),
+                            BatchNumber = "LOT-2026-PR9",
+                            Notes = "Sorunsuz uygulandı."
                         }
                     );
 

@@ -125,7 +125,7 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> Create()
         {
             await PopulateFormLookupsAsync();
-            return View("VeterinarianForm", new VeterinarianFormViewModel
+            return View("Form", new VeterinarianFormViewModel
             {
                 IsActive = true
             });
@@ -151,10 +151,11 @@ namespace VetKlinikRHTS.Controllers
             if (!ModelState.IsValid)
             {
                 await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
-                return View("VeterinarianForm", vm);
+                return View("Form", vm);
             }
 
             string? assignedUserId = string.IsNullOrWhiteSpace(vm.UserId) ? null : vm.UserId.Trim();
+            string? createdVetEmail = null;
 
             if (assignedUserId == null)
             {
@@ -195,6 +196,7 @@ namespace VetKlinikRHTS.Controllers
                 {
                     await _userManager.AddToRoleAsync(vetUser, "Veteriner");
                     assignedUserId = vetUser.Id;
+                    createdVetEmail = email;
                 }
             }
 
@@ -222,7 +224,9 @@ namespace VetKlinikRHTS.Controllers
             }
 
             await _context.SaveChangesAsync();
-            TempData["SuccessMessage"] = "Veteriner hekim kaydı oluşturuldu.";
+            TempData["SuccessMessage"] = createdVetEmail != null
+                ? $"Veteriner hekim kaydı oluşturuldu. Giriş e-postası: {createdVetEmail} (Şifre: VetRhts123!)"
+                : "Veteriner hekim kaydı oluşturuldu.";
             return RedirectToAction(nameof(Details), new { id = vet.Id });
         }
 
@@ -261,7 +265,7 @@ namespace VetKlinikRHTS.Controllers
             };
 
             await PopulateFormLookupsAsync(vet.ClinicId, vet.UserId);
-            return View("VeterinarianForm", vm);
+            return View("Form", vm);
         }
 
         // POST: /Veterinarians/Edit/5
@@ -304,7 +308,7 @@ namespace VetKlinikRHTS.Controllers
                     .ThenBy(a => a.StartTime)
                     .ToListAsync();
                 await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
-                return View("VeterinarianForm", vm);
+                return View("Form", vm);
             }
 
             vet.FullName = vm.FullName.Trim();

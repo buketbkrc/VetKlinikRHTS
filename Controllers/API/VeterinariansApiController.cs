@@ -62,25 +62,24 @@ namespace VetKlinikRHTS.Controllers.API
             var vet = await _context.Veterinarians
                 .AsNoTracking()
                 .Include(v => v.Clinic)
-                .FirstOrDefaultAsync(v => v.Id == id);
+                .Where(v => v.Id == id)
+                .Select(v => new VeterinarianApiDto
+                {
+                    Id = v.Id,
+                    FullName = v.FullName,
+                    Specialization = v.Specialization,
+                    Biography = v.Biography,
+                    ClinicId = v.ClinicId,
+                    ClinicName = v.Clinic != null ? v.Clinic.Name : null,
+                    ActiveAppointmentCount = _context.Appointments.Count(a =>
+                        a.VeterinarianId == v.Id && a.Status != AppointmentStatus.Cancelled)
+                })
+                .FirstOrDefaultAsync();
 
             if (vet == null)
                 return NotFound();
 
-            var activeCount = await _context.Appointments
-                .AsNoTracking()
-                .CountAsync(a => a.VeterinarianId == id && a.Status != AppointmentStatus.Cancelled);
-
-            return Ok(new VeterinarianApiDto
-            {
-                Id = vet.Id,
-                FullName = vet.FullName,
-                Specialization = vet.Specialization,
-                Biography = vet.Biography,
-                ClinicId = vet.ClinicId,
-                ClinicName = vet.Clinic?.Name,
-                ActiveAppointmentCount = activeCount
-            });
+            return Ok(vet);
         }
     }
 

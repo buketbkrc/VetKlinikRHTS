@@ -36,6 +36,28 @@ namespace VetKlinikRHTS.Controllers.API
             return Ok(clinics);
         }
 
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetById(int id)
+        {
+            var clinic = await _context.Clinics
+                .AsNoTracking()
+                .Where(c => c.Id == id)
+                .Select(c => new ClinicApiDto
+                {
+                    Id = c.Id,
+                    Name = c.Name,
+                    Address = c.Address,
+                    Phone = c.PhoneNumber,
+                    WorkingHours = c.WorkingHours
+                })
+                .FirstOrDefaultAsync();
+
+            if (clinic == null)
+                return NotFound();
+
+            return Ok(clinic);
+        }
+
         [HttpGet("{id:int}/services")]
         public async Task<IActionResult> GetServices(int id)
         {

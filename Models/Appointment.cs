@@ -33,6 +33,10 @@ namespace VetKlinikRHTS.Models
         [Display(Name = "Notlar")]
         public string? Notes { get; set; }
 
+        [StringLength(1000, ErrorMessage = "Muayene notu en fazla 1000 karakter olabilir.")]
+        [Display(Name = "Muayene Notu")]
+        public string? ExaminationNote { get; set; }
+
         [Required(ErrorMessage = "Hasta seçimi zorunludur.")]
         [Display(Name = "Hasta")]
         public int PetId { get; set; }

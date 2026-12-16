@@ -120,6 +120,8 @@ namespace VetKlinikRHTS.Controllers
             existingPet.Breed = model.Breed;
             existingPet.BirthDate = model.BirthDate;
             existingPet.WeightKg = model.WeightKg;
+            existingPet.MicrochipNumber = model.MicrochipNumber;
+            existingPet.Notes = model.Notes;
 
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = "Evcil hayvan bilgileri güncellendi.";

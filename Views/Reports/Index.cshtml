@@ -3,157 +3,151 @@
     ViewData["Title"] = "Raporlar";
 }
 
-<div class="container py-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Raporlama Paneli</h1>
+        <p class="text-secondary small mb-0">@Model.FromDate.ToString("dd.MM.yyyy") - @Model.ToDate.ToString("dd.MM.yyyy") aralığı</p>
+    </div>
+
+    <form method="get" class="d-flex flex-wrap align-items-end gap-2">
         <div>
-            <h2 class="mb-0">Raporlama Paneli</h2>
-            <small class="text-muted">@Model.FromDate.ToString("dd.MM.yyyy") - @Model.ToDate.ToString("dd.MM.yyyy") aralığı</small>
+            <label class="form-label small fw-semibold mb-1">Başlangıç</label>
+            <input type="date" name="from" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
         </div>
+        <div>
+            <label class="form-label small fw-semibold mb-1">Bitiş</label>
+            <input type="date" name="to" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <button type="submit" class="btn btn-sm btn-vet-primary">Filtrele</button>
+        <a asp-action="ExportAppointmentsCsv"
+           asp-route-from="@Model.FromDate.ToString("yyyy-MM-dd")"
+           asp-route-to="@Model.ToDate.ToString("yyyy-MM-dd")"
+           class="btn btn-sm btn-outline-success">
+            <i class="bi bi-download me-1"></i> Randevu CSV
+        </a>
+        <a asp-action="ExportVaccinationsCsv"
+           class="btn btn-sm btn-vet-outline">
+            <i class="bi bi-download me-1"></i> Aşı CSV
+        </a>
+    </form>
+</div>
 
-        <form method="get" class="d-flex flex-wrap align-items-end gap-2">
-            <div>
-                <label class="form-label small mb-1">Başlangıç</label>
-                <input type="date" name="from" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
-            </div>
-            <div>
-                <label class="form-label small mb-1">Bitiş</label>
-                <input type="date" name="to" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
-            </div>
-            <button type="submit" class="btn btn-sm btn-primary">Filtrele</button>
-            <a asp-action="ExportAppointmentsCsv"
-               asp-route-from="@Model.FromDate.ToString("yyyy-MM-dd")"
-               asp-route-to="@Model.ToDate.ToString("yyyy-MM-dd")"
-               class="btn btn-sm btn-outline-success">
-                Randevu CSV
-            </a>
-            <a asp-action="ExportVaccinationsCsv"
-               class="btn btn-sm btn-outline-secondary">
-                Aşı CSV
-            </a>
-        </form>
-    </div>
-
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="text-muted small">Toplam Randevu</div>
-                    <div class="fs-4 fw-bold">@Model.TotalAppointments</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="text-muted small">Tamamlanan</div>
-                    <div class="fs-4 fw-bold text-success">@Model.CompletedAppointments</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="text-muted small">İptal Edilen</div>
-                    <div class="fs-4 fw-bold text-danger">@Model.CancelledAppointments</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="text-muted small">Tamamlanan Gelir</div>
-                    <div class="fs-4 fw-bold">@Model.TotalRevenue.ToString("N2") ₺</div>
-                </div>
-            </div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="vet-card p-3">
+            <div class="text-secondary small">Toplam Randevu</div>
+            <div class="fs-4 fw-bold mt-1">@Model.TotalAppointments</div>
         </div>
     </div>
+    <div class="col-6 col-md-3">
+        <div class="vet-card p-3">
+            <div class="text-secondary small">Tamamlanan</div>
+            <div class="fs-4 fw-bold text-success mt-1">@Model.CompletedAppointments</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="vet-card p-3">
+            <div class="text-secondary small">İptal Edilen</div>
+            <div class="fs-4 fw-bold text-danger mt-1">@Model.CancelledAppointments</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="vet-card p-3">
+            <div class="text-secondary small">Tamamlanan Gelir</div>
+            <div class="fs-4 fw-bold text-primary-emphasis mt-1">@Model.TotalRevenue.ToString("N2") ₺</div>
+        </div>
+    </div>
+</div>
 
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-white fw-semibold">Hekim Bazlı Randevu ve Gelir Özeti</div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+<div class="vet-card mb-4">
+    <div class="vet-card-header-bar">
+        <span><i class="bi bi-bar-chart-line me-1"></i> Hekim Bazlı Randevu ve Gelir Özeti</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Hekim</th>
+                    <th>Klinik</th>
+                    <th class="text-center">Toplam</th>
+                    <th class="text-center">Tamamlanan</th>
+                    <th class="text-center">İptal</th>
+                    <th class="text-end">Gelir</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.VetSummaries.Any())
+                {
                     <tr>
-                        <th>Hekim</th>
-                        <th>Klinik</th>
-                        <th class="text-center">Toplam</th>
-                        <th class="text-center">Tamamlanan</th>
-                        <th class="text-center">İptal</th>
-                        <th class="text-end">Gelir</th>
+                        <td colspan="6" class="text-center text-secondary py-4">Seçilen tarih aralığında randevu kaydı bulunamadı.</td>
                     </tr>
-                </thead>
-                <tbody>
-                    @if (!Model.VetSummaries.Any())
+                }
+                else
+                {
+                    @foreach (var row in Model.VetSummaries)
                     {
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">Seçilen tarih aralığında randevu kaydı bulunamadı.</td>
+                            <td class="fw-semibold">@row.VeterinarianName</td>
+                            <td>@row.ClinicName</td>
+                            <td class="text-center">@row.TotalCount</td>
+                            <td class="text-center text-success fw-semibold">@row.CompletedCount</td>
+                            <td class="text-center text-danger fw-semibold">@row.CancelledCount</td>
+                            <td class="text-end fw-semibold">@row.Revenue.ToString("N2") ₺</td>
                         </tr>
                     }
-                    else
-                    {
-                        @foreach (var row in Model.VetSummaries)
-                        {
-                            <tr>
-                                <td class="fw-medium">@row.VeterinarianName</td>
-                                <td>@row.ClinicName</td>
-                                <td class="text-center">@row.TotalCount</td>
-                                <td class="text-center text-success">@row.CompletedCount</td>
-                                <td class="text-center text-danger">@row.CancelledCount</td>
-                                <td class="text-end fw-semibold">@row.Revenue.ToString("N2") ₺</td>
-                            </tr>
-                        }
-                    }
-                </tbody>
-            </table>
-        </div>
+                }
+            </tbody>
+        </table>
     </div>
+</div>
 
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white fw-semibold">Yaklaşan ve Gecikmiş Aşılar (Önümüzdeki 30 Gün + Gecikmiş)</div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+<div class="vet-card">
+    <div class="vet-card-header-bar">
+        <span><i class="bi bi-shield-exclamation me-1"></i> Yaklaşan ve Gecikmiş Aşılar (Önümüzdeki 30 Gün + Gecikmiş)</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Aşı</th>
+                    <th>Hasta</th>
+                    <th>Sahibi</th>
+                    <th>Sonraki Tarih</th>
+                    <th>Durum</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.DueVaccinations.Any())
+                {
                     <tr>
-                        <th>Aşı</th>
-                        <th>Hasta</th>
-                        <th>Sahibi</th>
-                        <th>Sonraki Tarih</th>
-                        <th>Durum</th>
+                        <td colspan="5" class="text-center text-secondary py-4">Yaklaşan veya gecikmiş aşı bulunmuyor.</td>
                     </tr>
-                </thead>
-                <tbody>
-                    @if (!Model.DueVaccinations.Any())
+                }
+                else
+                {
+                    @foreach (var vac in Model.DueVaccinations)
                     {
+                        var todayOnly = DateOnly.FromDateTime(DateTime.Today);
+                        var isOverdue = vac.NextDueDate.HasValue && vac.NextDueDate.Value < todayOnly;
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-4">Yaklaşan veya gecikmiş aşı bulunmuyor.</td>
+                            <td class="fw-semibold">@vac.VaccineName</td>
+                            <td>@(vac.Pet?.Name ?? "-")</td>
+                            <td>@(vac.Pet?.Owner?.FullName ?? vac.Pet?.Owner?.Email ?? "-")</td>
+                            <td>@vac.NextDueDate?.ToString("dd.MM.yyyy")</td>
+                            <td>
+                                @if (isOverdue)
+                                {
+                                    <span class="badge bg-danger-subtle text-danger">Gecikmiş</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning-emphasis">Yaklaşan</span>
+                                }
+                            </td>
                         </tr>
                     }
-                    else
-                    {
-                        @foreach (var vac in Model.DueVaccinations)
-                        {
-                            var todayOnly = DateOnly.FromDateTime(DateTime.Today);
-                            var isOverdue = vac.NextDueDate.HasValue && vac.NextDueDate.Value < todayOnly;
-                            <tr>
-                                <td class="fw-medium">@vac.VaccineName</td>
-                                <td>@(vac.Pet?.Name ?? "-")</td>
-                                <td>@(vac.Pet?.Owner?.FullName ?? vac.Pet?.Owner?.Email ?? "-")</td>
-                                <td>@vac.NextDueDate?.ToString("dd.MM.yyyy")</td>
-                                <td>
-                                    @if (isOverdue)
-                                    {
-                                        <span class="badge bg-danger">Gecikmiş</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-warning text-dark">Yaklaşan</span>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    }
-                </tbody>
-            </table>
-        </div>
+                }
+            </tbody>
+        </table>
     </div>
 </div>

@@ -29,66 +29,64 @@
     }
 }
 
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                    <h4 class="mb-0">@ViewData["Title"]</h4>
-                    <a asp-action="Index" asp-route-petId="@Model.PetId" class="btn btn-outline-secondary btn-sm">Listeye Dön</a>
-                </div>
-                <div class="card-body p-4">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-4">Hasta</dt>
-                        <dd class="col-sm-8 fw-semibold">
-                            @(Model.Pet?.Name ?? "-")
-                            @if (!string.IsNullOrWhiteSpace(Model.Pet?.Species))
-                            {
-                                <span class="text-muted fw-normal">
-                                    (@Model.Pet.Species@(string.IsNullOrWhiteSpace(Model.Pet.Breed) ? "" : $" / {Model.Pet.Breed}"))
-                                </span>
-                            }
-                        </dd>
-
-                        @if (isStaff)
-                        {
-                            <dt class="col-sm-4">Hasta Sahibi</dt>
-                            <dd class="col-sm-8">@(Model.Pet?.Owner?.FullName ?? "-")</dd>
-                        }
-
-                        <dt class="col-sm-4">Aşı Adı</dt>
-                        <dd class="col-sm-8">@Model.VaccineName</dd>
-
-                        <dt class="col-sm-4">Uygulama Tarihi</dt>
-                        <dd class="col-sm-8">@Model.AdministeredDate.ToString("dd.MM.yyyy")</dd>
-
-                        <dt class="col-sm-4">Sonraki Doz Tarihi</dt>
-                        <dd class="col-sm-8">@(Model.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</dd>
-
-                        <dt class="col-sm-4">Durum</dt>
-                        <dd class="col-sm-8">
-                            <span class="badge @badgeClass">@statusText</span>
-                        </dd>
-
-                        <dt class="col-sm-4">Seri No</dt>
-                        <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.BatchNumber) ? "-" : Model.BatchNumber)</dd>
-
-                        <dt class="col-sm-4">Notlar</dt>
-                        <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Notes) ? "-" : Model.Notes)</dd>
-                    </dl>
-                </div>
-                @if (isStaff)
-                {
-                    <div class="card-footer bg-white py-3 d-flex justify-content-end gap-2">
-                        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">Düzenle</a>
-                        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
-                              onsubmit="return confirm('Bu aşı kaydını silmek istediğinize emin misiniz?');">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-danger">Sil</button>
-                        </form>
-                    </div>
-                }
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="vet-card">
+            <div class="vet-card-header-bar">
+                <span><i class="bi bi-shield-plus me-1"></i> @ViewData["Title"]</span>
+                <a asp-action="Index" asp-route-petId="@Model.PetId" class="btn btn-sm btn-vet-outline">Listeye Dön</a>
             </div>
+            <div class="p-4">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">Hasta</dt>
+                    <dd class="col-sm-8 fw-semibold">
+                        @(Model.Pet?.Name ?? "-")
+                        @if (!string.IsNullOrWhiteSpace(Model.Pet?.Species))
+                        {
+                            <span class="text-secondary fw-normal">
+                                (@Model.Pet.Species@(string.IsNullOrWhiteSpace(Model.Pet.Breed) ? "" : $" / {Model.Pet.Breed}"))
+                            </span>
+                        }
+                    </dd>
+
+                    @if (isStaff)
+                    {
+                        <dt class="col-sm-4">Hasta Sahibi</dt>
+                        <dd class="col-sm-8">@(Model.Pet?.Owner?.FullName ?? "-")</dd>
+                    }
+
+                    <dt class="col-sm-4">Aşı Adı</dt>
+                    <dd class="col-sm-8">@Model.VaccineName</dd>
+
+                    <dt class="col-sm-4">Uygulama Tarihi</dt>
+                    <dd class="col-sm-8">@Model.AdministeredDate.ToString("dd.MM.yyyy")</dd>
+
+                    <dt class="col-sm-4">Sonraki Doz Tarihi</dt>
+                    <dd class="col-sm-8">@(Model.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</dd>
+
+                    <dt class="col-sm-4">Durum</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge @badgeClass">@statusText</span>
+                    </dd>
+
+                    <dt class="col-sm-4">Seri No</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.BatchNumber) ? "-" : Model.BatchNumber)</dd>
+
+                    <dt class="col-sm-4">Notlar</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Notes) ? "-" : Model.Notes)</dd>
+                </dl>
+            </div>
+            @if (isStaff)
+            {
+                <div class="px-4 py-3 border-top d-flex justify-content-end gap-2">
+                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-vet-primary">Düzenle</a>
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
+                          onsubmit="return confirm('Bu aşı kaydını silmek istediğinize emin misiniz?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-danger">Sil</button>
+                    </form>
+                </div>
+            }
         </div>
     </div>
 </div>

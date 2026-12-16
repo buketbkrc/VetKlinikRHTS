@@ -40,18 +40,31 @@
                     <span asp-validation-for="Breed" class="text-danger small"></span>
                 </div>
 
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="BirthDate" class="form-label">Doğum Tarihi</label>
+                        <input asp-for="BirthDate" type="date"
+                               value="@(Model.BirthDate.HasValue ? Model.BirthDate.Value.ToString("yyyy-MM-dd") : "")"
+                               class="form-control" />
+                        <span asp-validation-for="BirthDate" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="WeightKg" class="form-label">Kilo (kg)</label>
+                        <input asp-for="WeightKg" type="number" step="0.1" class="form-control" />
+                        <span asp-validation-for="WeightKg" class="text-danger small"></span>
+                    </div>
+                </div>
+
                 <div class="mb-3">
-                    <label asp-for="BirthDate" class="form-label">Doğum Tarihi</label>
-                    <input asp-for="BirthDate" type="date"
-                           value="@(Model.BirthDate.HasValue ? Model.BirthDate.Value.ToString("yyyy-MM-dd") : "")"
-                           class="form-control" />
-                    <span asp-validation-for="BirthDate" class="text-danger small"></span>
+                    <label asp-for="MicrochipNumber" class="form-label">Mikroçip No (İsteğe Bağlı)</label>
+                    <input asp-for="MicrochipNumber" class="form-control" placeholder="Örn: 900118000123456" />
+                    <span asp-validation-for="MicrochipNumber" class="text-danger small"></span>
                 </div>
 
                 <div class="mb-4">
-                    <label asp-for="WeightKg" class="form-label">Kilo (kg)</label>
-                    <input asp-for="WeightKg" type="number" step="0.1" class="form-control" />
-                    <span asp-validation-for="WeightKg" class="text-danger small"></span>
+                    <label asp-for="Notes" class="form-label">Notlar (İsteğe Bağlı)</label>
+                    <textarea asp-for="Notes" rows="2" class="form-control" placeholder="Alerji, kronik durum vb."></textarea>
+                    <span asp-validation-for="Notes" class="text-danger small"></span>
                 </div>
 
                 <div class="d-flex gap-2">

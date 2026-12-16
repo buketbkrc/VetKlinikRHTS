@@ -33,19 +33,24 @@
                 </div>
 
                 <div class="mb-3">
-                    <label asp-for="VeterinarianId" class="form-label">Veteriner Hekim</label>
-                    <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select">
-                        <option value="">-- Veteriner Hekim Seçiniz --</option>
-                    </select>
-                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-3">
                     <label asp-for="AppointmentDateTime" class="form-label">Randevu Tarihi ve Saati</label>
                     <input asp-for="AppointmentDateTime" type="datetime-local"
                            value="@Model.AppointmentDateTime.ToString("yyyy-MM-ddTHH:mm")"
                            class="form-control" />
                     <span asp-validation-for="AppointmentDateTime" class="text-danger small"></span>
+                </div>
+
+                <div id="availableSlotsBox" class="mb-3 p-3 rounded border bg-light-subtle small d-none">
+                    <div class="fw-semibold mb-2">Seçilen Tarih İçin Uygun Hekim ve Saatler (API)</div>
+                    <div id="availableSlotsContent"></div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="VeterinarianId" class="form-label">Veteriner Hekim</label>
+                    <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select">
+                        <option value="">-- Veteriner Hekim Seçiniz --</option>
+                    </select>
+                    <span asp-validation-for="VeterinarianId" class="text-danger small"></span>
                 </div>
 
                 <div class="mb-4">
@@ -118,4 +123,92 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const serviceSelect = document.getElementById('ServiceId');
+            const dateInput = document.getElementById('AppointmentDateTime');
+            const vetSelect = document.getElementById('VeterinarianId');
+            const slotsBox = document.getElementById('availableSlotsBox');
+            const slotsContent = document.getElementById('availableSlotsContent');
+
+            if (!(serviceSelect instanceof HTMLSelectElement) ||
+                !(dateInput instanceof HTMLInputElement) ||
+                !(vetSelect instanceof HTMLSelectElement) ||
+                !slotsBox ||
+                !slotsContent) {
+                return;
+            }
+
+            async function loadAvailableSlots() {
+                if (!(serviceSelect instanceof HTMLSelectElement) ||
+                    !(dateInput instanceof HTMLInputElement) ||
+                    !(vetSelect instanceof HTMLSelectElement) ||
+                    !slotsBox ||
+                    !slotsContent) {
+                    return;
+                }
+
+                const serviceId = serviceSelect.value;
+                const datePart = (dateInput.value || '').split('T')[0];
+
+                if (!serviceId || !datePart) {
+                    slotsBox.classList.add('d-none');
+                    return;
+                }
+
+                slotsBox.classList.remove('d-none');
+                slotsContent.textContent = 'Uygun saatler yükleniyor...';
+
+                try {
+                    const res = await fetch(`/api/appointments/available-slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(datePart)}`);
+                    if (!res.ok) {
+                        slotsContent.textContent = 'Uygun saat bilgisi alınamadı.';
+                        return;
+                    }
+
+                    const data = await res.json();
+                    if (!Array.isArray(data) || data.length === 0) {
+                        slotsContent.innerHTML = '<span class="text-secondary">Bu tarihte seçili hizmet için uygun hekim/saat bulunamadı.</span>';
+                        return;
+                    }
+
+                    slotsContent.innerHTML = '';
+                    for (const vet of data) {
+                        const row = document.createElement('div');
+                        row.className = 'mb-2';
+
+                        const title = document.createElement('div');
+                        title.className = 'fw-semibold mb-1';
+                        title.textContent = `${vet.veterinarianName} (${vet.specialization})`;
+                        row.appendChild(title);
+
+                        const btnGroup = document.createElement('div');
+                        btnGroup.className = 'd-flex flex-wrap gap-1';
+
+                        if (Array.isArray(vet.availableTimes)) {
+                            for (const time of vet.availableTimes) {
+                                const btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'btn btn-sm btn-outline-primary';
+                                btn.textContent = String(time);
+                                btn.addEventListener('click', () => {
+                                    vetSelect.value = String(vet.veterinarianId);
+                                    dateInput.value = `${datePart}T${time}`;
+                                });
+                                btnGroup.appendChild(btn);
+                            }
+                        }
+
+                        row.appendChild(btnGroup);
+                        slotsContent.appendChild(row);
+                    }
+                } catch {
+                    slotsContent.textContent = 'Uygun saatler yüklenirken hata oluştu.';
+                }
+            }
+
+            serviceSelect.addEventListener('change', loadAvailableSlots);
+            dateInput.addEventListener('change', loadAvailableSlots);
+        })();
+    </script>
 }

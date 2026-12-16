@@ -86,7 +86,8 @@ else
                         <th>Veteriner Hekim</th>
                         <th>Hizmet</th>
                         <th>Durum</th>
-                        <th>Notlar</th>
+                        <th>Şikayet / Not</th>
+                        <th>Muayene Notu</th>
                         <th class="text-end">İşlemler</th>
                     </tr>
                 </thead>
@@ -97,15 +98,22 @@ else
                             <td class="fw-semibold">@item.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
                             <td>@item.Pet?.Name</td>
                             <td>@item.Veterinarian?.FullName</td>
-                            <td>@item.Service?.Name</td>
+                            <td>
+                                <div>@item.Service?.Name</div>
+                                @if (item.Service != null)
+                                {
+                                    <div class="text-secondary small">@item.Service.DurationMinutes dk • @item.Service.Price.ToString("N2") ₺</div>
+                                }
+                            </td>
                             <td>
                                 <span class="badge @GetBadgeClass(item.Status)">@GetStatusText(item.Status)</span>
                             </td>
                             <td>@(string.IsNullOrWhiteSpace(item.Notes) ? "-" : item.Notes)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.ExaminationNote) ? "-" : item.ExaminationNote)</td>
                             <td class="text-end">
                                 @if (canManageStatus)
                                 {
-                                    <div class="d-inline-flex gap-1">
+                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
                                         @if (item.Status == AppointmentStatus.Pending)
                                         {
                                             <form asp-action="UpdateStatus" method="post" class="d-inline">
@@ -118,12 +126,14 @@ else
                                         }
                                         @if (item.Status == AppointmentStatus.Confirmed)
                                         {
-                                            <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                            <form asp-action="UpdateStatus" method="post" class="d-inline-flex align-items-center gap-1">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="id" value="@item.Id" />
                                                 <input type="hidden" name="newStatus" value="@AppointmentStatus.Completed" />
                                                 <input type="hidden" name="statusFilter" value="@currentFilter" />
-                                                <button type="submit" class="btn btn-sm btn-primary">Tamamla</button>
+                                                <input type="text" name="examinationNote" class="form-control form-control-sm"
+                                                       placeholder="Muayene notu..." maxlength="1000" style="width: 160px;" />
+                                                <button type="submit" class="btn btn-sm btn-primary text-nowrap">Tamamla</button>
                                             </form>
                                         }
                                         @if (item.Status == AppointmentStatus.Pending || item.Status == AppointmentStatus.Confirmed)

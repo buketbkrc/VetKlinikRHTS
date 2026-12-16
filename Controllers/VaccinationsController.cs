@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using VetKlinikRHTS.Data;
 using VetKlinikRHTS.Models;
+using VetKlinikRHTS.Services;
 
 namespace VetKlinikRHTS.Controllers
 {
@@ -13,13 +14,16 @@ namespace VetKlinikRHTS.Controllers
     {
         private readonly VetKlinikDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly VaccineService _vaccineService;
 
         public VaccinationsController(
             VetKlinikDbContext context,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            VaccineService vaccineService)
         {
             _context = context;
             _userManager = userManager;
+            _vaccineService = vaccineService;
         }
 
         // GET: Vaccinations
@@ -30,39 +34,10 @@ namespace VetKlinikRHTS.Controllers
                 return Challenge();
 
             bool isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
-
-            var query = _context.VaccineRecords
-                .AsNoTracking()
-                .Include(v => v.Pet)
-                    .ThenInclude(p => p!.Owner)
-                .AsQueryable();
-
-            if (!isStaff)
-            {
-                query = query.Where(v => v.Pet != null && v.Pet.OwnerId == user.Id);
-            }
-
-            if (petId.HasValue)
-            {
-                query = query.Where(v => v.PetId == petId.Value);
-            }
+            var list = await _vaccineService.GetVaccinesAsync(user.Id, isStaff, petId, filter);
 
             var today = DateOnly.FromDateTime(DateTime.Today);
             var threshold = today.AddDays(30);
-
-            if (filter == "overdue")
-            {
-                query = query.Where(v => v.NextDueDate.HasValue && v.NextDueDate.Value < today);
-            }
-            else if (filter == "upcoming")
-            {
-                query = query.Where(v => v.NextDueDate.HasValue && v.NextDueDate.Value >= today && v.NextDueDate.Value <= threshold);
-            }
-
-            var list = await query
-                .OrderByDescending(v => v.AdministeredDate)
-                .ThenByDescending(v => v.Id)
-                .ToListAsync();
 
             var petQuery = _context.Pets.AsNoTracking().AsQueryable();
             if (!isStaff)

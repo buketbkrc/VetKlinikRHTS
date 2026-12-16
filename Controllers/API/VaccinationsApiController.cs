@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VetKlinikRHTS.Data;
 using VetKlinikRHTS.Models;
+using VetKlinikRHTS.Services;
 
 namespace VetKlinikRHTS.Controllers.API
 {
@@ -14,13 +15,16 @@ namespace VetKlinikRHTS.Controllers.API
     {
         private readonly VetKlinikDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly VaccineService _vaccineService;
 
         public VaccinationsApiController(
             VetKlinikDbContext context,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            VaccineService vaccineService)
         {
             _context = context;
             _userManager = userManager;
+            _vaccineService = vaccineService;
         }
 
         [HttpGet]
@@ -31,53 +35,9 @@ namespace VetKlinikRHTS.Controllers.API
                 return Unauthorized();
 
             var isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
+            var records = await _vaccineService.GetVaccinesAsync(userId, isStaff, petId, filter);
 
-            var query = _context.VaccineRecords
-                .AsNoTracking()
-                .Include(v => v.Pet)
-                    .ThenInclude(p => p!.Owner)
-                .AsQueryable();
-
-            if (!isStaff)
-            {
-                query = query.Where(v => v.Pet != null && v.Pet.OwnerId == userId);
-            }
-
-            if (petId.HasValue)
-            {
-                query = query.Where(v => v.PetId == petId.Value);
-            }
-
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            var threshold = today.AddDays(30);
-
-            if (string.Equals(filter, "overdue", StringComparison.OrdinalIgnoreCase))
-            {
-                query = query.Where(v => v.NextDueDate.HasValue && v.NextDueDate.Value < today);
-            }
-            else if (string.Equals(filter, "upcoming", StringComparison.OrdinalIgnoreCase))
-            {
-                query = query.Where(v => v.NextDueDate.HasValue && v.NextDueDate.Value >= today && v.NextDueDate.Value <= threshold);
-            }
-
-            var items = await query
-                .OrderByDescending(v => v.AdministeredDate)
-                .ThenByDescending(v => v.Id)
-                .Select(v => new VaccinationApiDto
-                {
-                    Id = v.Id,
-                    PetId = v.PetId,
-                    PetName = v.Pet != null ? v.Pet.Name : null,
-                    OwnerName = v.Pet != null && v.Pet.Owner != null ? v.Pet.Owner.FullName : null,
-                    VaccineName = v.VaccineName,
-                    AdministeredDate = v.AdministeredDate,
-                    NextDueDate = v.NextDueDate,
-                    BatchNumber = v.BatchNumber,
-                    Notes = v.Notes
-                })
-                .ToListAsync();
-
-            return Ok(items);
+            return Ok(records.Select(ToDto).ToList());
         }
 
         [HttpGet("{id:int}")]
@@ -100,18 +60,7 @@ namespace VetKlinikRHTS.Controllers.API
             if (!isStaff && record.Pet?.OwnerId != userId)
                 return Forbid();
 
-            return Ok(new VaccinationApiDto
-            {
-                Id = record.Id,
-                PetId = record.PetId,
-                PetName = record.Pet?.Name,
-                OwnerName = record.Pet?.Owner?.FullName,
-                VaccineName = record.VaccineName,
-                AdministeredDate = record.AdministeredDate,
-                NextDueDate = record.NextDueDate,
-                BatchNumber = record.BatchNumber,
-                Notes = record.Notes
-            });
+            return Ok(ToDto(record));
         }
 
         [HttpPost]
@@ -145,19 +94,22 @@ namespace VetKlinikRHTS.Controllers.API
             _context.VaccineRecords.Add(record);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetById), new { id = record.Id }, new VaccinationApiDto
-            {
-                Id = record.Id,
-                PetId = record.PetId,
-                PetName = pet.Name,
-                OwnerName = pet.Owner?.FullName,
-                VaccineName = record.VaccineName,
-                AdministeredDate = record.AdministeredDate,
-                NextDueDate = record.NextDueDate,
-                BatchNumber = record.BatchNumber,
-                Notes = record.Notes
-            });
+            record.Pet = pet;
+            return CreatedAtAction(nameof(GetById), new { id = record.Id }, ToDto(record));
         }
+
+        private static VaccinationApiDto ToDto(VaccineRecord record) => new()
+        {
+            Id = record.Id,
+            PetId = record.PetId,
+            PetName = record.Pet?.Name,
+            OwnerName = record.Pet?.Owner?.FullName,
+            VaccineName = record.VaccineName,
+            AdministeredDate = record.AdministeredDate,
+            NextDueDate = record.NextDueDate,
+            BatchNumber = record.BatchNumber,
+            Notes = record.Notes
+        };
     }
 
     public sealed class VaccinationApiDto

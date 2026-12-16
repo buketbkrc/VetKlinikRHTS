@@ -1,11 +1,12 @@
 ﻿@model IEnumerable<VetKlinikRHTS.Models.Pet>
 
 @{
-    ViewData["Title"] = "Evcil Hayvanlarım";
+    bool isStaff = ViewBag.IsStaff as bool? ?? false;
+    ViewData["Title"] = isStaff ? "Kayıtlı Evcil Hayvanlar" : "Evcil Hayvanlarım";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="h4 fw-bold mb-0">Evcil Hayvanlarım</h1>
+    <h1 class="h4 fw-bold mb-0">@ViewData["Title"]</h1>
     <a asp-action="Create" class="btn btn-vet-primary">Yeni Evcil Hayvan Ekle</a>
 </div>
 
@@ -28,7 +29,7 @@
 @if (!Model.Any())
 {
     <div class="vet-card p-4 text-center text-secondary">
-        Henüz kayıtlı bir evcil hayvanınız bulunmuyor.
+        Henüz kayıtlı bir evcil hayvan bulunmuyor.
     </div>
 }
 else
@@ -39,10 +40,15 @@ else
                 <thead>
                     <tr>
                         <th>Adı</th>
+                        @if (isStaff)
+                        {
+                            <th>Sahibi</th>
+                        }
                         <th>Tür</th>
                         <th>Irk</th>
                         <th>Doğum Tarihi</th>
                         <th>Kilo (kg)</th>
+                        <th>Mikroçip</th>
                         <th class="text-end">İşlemler</th>
                     </tr>
                 </thead>
@@ -51,10 +57,15 @@ else
                     {
                         <tr>
                             <td class="fw-semibold">@pet.Name</td>
+                            @if (isStaff)
+                            {
+                                <td>@(pet.Owner?.FullName ?? pet.Owner?.Email ?? "-")</td>
+                            }
                             <td>@pet.Species</td>
                             <td>@pet.Breed</td>
                             <td>@(pet.BirthDate.HasValue ? pet.BirthDate.Value.ToString("dd.MM.yyyy") : "-")</td>
                             <td>@pet.WeightKg</td>
+                            <td>@(string.IsNullOrWhiteSpace(pet.MicrochipNumber) ? "-" : pet.MicrochipNumber)</td>
                             <td class="text-end text-nowrap">
                                 <a asp-action="Edit" asp-route-id="@pet.Id" class="btn btn-sm btn-outline-secondary">Düzenle</a>
                                 <form asp-action="Delete" asp-route-id="@pet.Id" method="post" class="d-inline"

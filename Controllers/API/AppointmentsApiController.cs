@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VetKlinikRHTS.Data;
 using VetKlinikRHTS.Models;
+using VetKlinikRHTS.Services;
 
 namespace VetKlinikRHTS.Controllers.API
 {
@@ -14,13 +15,16 @@ namespace VetKlinikRHTS.Controllers.API
     {
         private readonly VetKlinikDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly AppointmentService _appointmentService;
 
         public AppointmentsApiController(
             VetKlinikDbContext context,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            AppointmentService appointmentService)
         {
             _context = context;
             _userManager = userManager;
+            _appointmentService = appointmentService;
         }
 
         [HttpGet]
@@ -42,12 +46,7 @@ namespace VetKlinikRHTS.Controllers.API
 
             if (isVet && !isAdmin)
             {
-                var vetId = await _context.Veterinarians
-                    .AsNoTracking()
-                    .Where(v => v.UserId == userId)
-                    .Select(v => (int?)v.Id)
-                    .FirstOrDefaultAsync();
-
+                var vetId = await GetCurrentVetIdAsync(userId);
                 query = vetId.HasValue
                     ? query.Where(a => a.VeterinarianId == vetId.Value)
                     : query.Where(_ => false);
@@ -75,7 +74,8 @@ namespace VetKlinikRHTS.Controllers.API
                     VeterinarianName = a.Veterinarian != null ? a.Veterinarian.FullName : null,
                     ServiceId = a.ServiceId,
                     ServiceName = a.Service != null ? a.Service.Name : null,
-                    Notes = a.Notes
+                    Notes = a.Notes,
+                    ExaminationNote = a.ExaminationNote
                 })
                 .ToListAsync();
 
@@ -106,12 +106,7 @@ namespace VetKlinikRHTS.Controllers.API
             {
                 if (isVet)
                 {
-                    var vetId = await _context.Veterinarians
-                        .AsNoTracking()
-                        .Where(v => v.UserId == userId)
-                        .Select(v => (int?)v.Id)
-                        .FirstOrDefaultAsync();
-
+                    var vetId = await GetCurrentVetIdAsync(userId);
                     if (!vetId.HasValue || item.VeterinarianId != vetId.Value)
                         return Forbid();
                 }
@@ -132,8 +127,22 @@ namespace VetKlinikRHTS.Controllers.API
                 VeterinarianName = item.Veterinarian?.FullName,
                 ServiceId = item.ServiceId,
                 ServiceName = item.Service?.Name,
-                Notes = item.Notes
+                Notes = item.Notes,
+                ExaminationNote = item.ExaminationNote
             });
+        }
+
+        [HttpGet("available-slots")]
+        public async Task<IActionResult> GetAvailableSlots([FromQuery] int serviceId, [FromQuery] DateOnly date)
+        {
+            if (serviceId <= 0)
+                return BadRequest(new { message = "Geçerli bir hizmet seçiniz." });
+
+            var slots = await _appointmentService.GetAvailableSlotsAsync(serviceId, date);
+            if (slots == null)
+                return NotFound(new { message = "Hizmet bulunamadı." });
+
+            return Ok(slots);
         }
 
         [HttpPost]
@@ -144,81 +153,32 @@ namespace VetKlinikRHTS.Controllers.API
             if (string.IsNullOrEmpty(userId))
                 return Unauthorized();
 
-            var isAdmin = User.IsInRole("Admin");
+            var result = await _appointmentService.CreateAppointmentAsync(
+                userId,
+                User.IsInRole("Admin"),
+                request.PetId,
+                request.VeterinarianId,
+                request.ServiceId,
+                request.AppointmentDateTime,
+                request.Notes);
 
-            var pet = await _context.Pets
-                .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.Id == request.PetId);
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { message = result.ErrorMessage });
 
-            if (pet == null || (!isAdmin && pet.OwnerId != userId))
-                return BadRequest(new { message = "Geçerli bir evcil hayvan seçiniz." });
-
-            if (request.AppointmentDateTime <= DateTime.Now)
-                return BadRequest(new { message = "Randevu tarihi ve saati ileri bir zaman olmalıdır." });
-
-            var service = await _context.Services
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Id == request.ServiceId);
-
-            if (service == null)
-                return BadRequest(new { message = "Geçerli bir hizmet seçiniz." });
-
-            var vet = await _context.Veterinarians
-                .AsNoTracking()
-                .FirstOrDefaultAsync(v => v.Id == request.VeterinarianId && v.IsActive);
-
-            if (vet == null)
-                return BadRequest(new { message = "Geçerli ve aktif bir veteriner hekim seçiniz." });
-
-            if (service.ClinicId != vet.ClinicId)
-                return BadRequest(new { message = "Seçilen veteriner hekim bu hizmeti sunan klinikte görev yapmıyor." });
-
-            var start = request.AppointmentDateTime;
-            var duration = service.DurationMinutes > 0 ? service.DurationMinutes : 30;
-            var end = start.AddMinutes(duration);
-
-            var candidates = await _context.Appointments
-                .AsNoTracking()
-                .Include(a => a.Service)
-                .Where(a => a.VeterinarianId == vet.Id && a.Status != AppointmentStatus.Cancelled)
-                .ToListAsync();
-
-            bool hasConflict = candidates.Any(a =>
-            {
-                var existingStart = a.AppointmentDateTime;
-                var existingDuration = a.Service?.DurationMinutes > 0 ? a.Service.DurationMinutes : 30;
-                var existingEnd = existingStart.AddMinutes(existingDuration);
-                return start < existingEnd && end > existingStart;
-            });
-
-            if (hasConflict)
-                return Conflict(new { message = "Seçilen saat aralığında veteriner hekimin başka bir randevusu bulunuyor." });
-
-            var appointment = new Appointment
-            {
-                PetId = request.PetId,
-                VeterinarianId = request.VeterinarianId,
-                ServiceId = request.ServiceId,
-                AppointmentDateTime = request.AppointmentDateTime,
-                Status = AppointmentStatus.Pending,
-                Notes = request.Notes
-            };
-
-            _context.Appointments.Add(appointment);
-            await _context.SaveChangesAsync();
-
+            var appointment = result.Appointment!;
             return CreatedAtAction(nameof(GetById), new { id = appointment.Id }, new AppointmentApiDto
             {
                 Id = appointment.Id,
                 AppointmentDateTime = appointment.AppointmentDateTime,
                 Status = appointment.Status.ToString(),
                 PetId = appointment.PetId,
-                PetName = pet.Name,
+                PetName = appointment.Pet?.Name,
                 VeterinarianId = appointment.VeterinarianId,
-                VeterinarianName = vet.FullName,
+                VeterinarianName = appointment.Veterinarian?.FullName,
                 ServiceId = appointment.ServiceId,
-                ServiceName = service.Name,
-                Notes = appointment.Notes
+                ServiceName = appointment.Service?.Name,
+                Notes = appointment.Notes,
+                ExaminationNote = appointment.ExaminationNote
             });
         }
 
@@ -226,40 +186,34 @@ namespace VetKlinikRHTS.Controllers.API
         [Authorize(Roles = "Admin,Veteriner")]
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateAppointmentStatusRequest request)
         {
-            var appointment = await _context.Appointments.FindAsync(id);
-            if (appointment == null)
-                return NotFound();
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
 
-            if (User.IsInRole("Veteriner") && !User.IsInRole("Admin"))
+            var result = await _appointmentService.UpdateStatusAsync(
+                id,
+                request.Status,
+                userId,
+                User.IsInRole("Admin"),
+                request.ExaminationNote);
+
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { message = result.ErrorMessage });
+
+            return Ok(new
             {
-                var userId = _userManager.GetUserId(User);
-                var vetId = await _context.Veterinarians
-                    .AsNoTracking()
-                    .Where(v => v.UserId == userId)
-                    .Select(v => (int?)v.Id)
-                    .FirstOrDefaultAsync();
-
-                if (!vetId.HasValue || appointment.VeterinarianId != vetId.Value)
-                    return Forbid();
-            }
-
-            bool isValidTransition = (appointment.Status, request.Status) switch
-            {
-                (AppointmentStatus.Pending, AppointmentStatus.Confirmed) => true,
-                (AppointmentStatus.Pending, AppointmentStatus.Cancelled) => true,
-                (AppointmentStatus.Confirmed, AppointmentStatus.Completed) => true,
-                (AppointmentStatus.Confirmed, AppointmentStatus.Cancelled) => true,
-                _ => false
-            };
-
-            if (!isValidTransition)
-                return BadRequest(new { message = "Bu randevu için seçilen durum geçişi geçerli değil." });
-
-            appointment.Status = request.Status;
-            await _context.SaveChangesAsync();
-
-            return Ok(new { id = appointment.Id, status = appointment.Status.ToString() });
+                id = result.Appointment!.Id,
+                status = result.Appointment.Status.ToString(),
+                examinationNote = result.Appointment.ExaminationNote
+            });
         }
+
+        private Task<int?> GetCurrentVetIdAsync(string userId) =>
+            _context.Veterinarians
+                .AsNoTracking()
+                .Where(v => v.UserId == userId)
+                .Select(v => (int?)v.Id)
+                .FirstOrDefaultAsync();
     }
 
     public sealed class AppointmentApiDto
@@ -274,6 +228,7 @@ namespace VetKlinikRHTS.Controllers.API
         public int ServiceId { get; set; }
         public string? ServiceName { get; set; }
         public string? Notes { get; set; }
+        public string? ExaminationNote { get; set; }
     }
 
     public sealed class CreateAppointmentRequest
@@ -288,5 +243,6 @@ namespace VetKlinikRHTS.Controllers.API
     public sealed class UpdateAppointmentStatusRequest
     {
         public AppointmentStatus Status { get; set; }
+        public string? ExaminationNote { get; set; }
     }
 }
