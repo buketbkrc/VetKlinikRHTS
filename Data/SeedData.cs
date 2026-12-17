@@ -43,7 +43,7 @@ namespace VetKlinikRHTS.Data
                 }
             }
 
-            var memberEmail = "uye@vetrhts.local";
+            var memberEmail = "uye@gmail.com";
             var memberUser = await userManager.FindByEmailAsync(memberEmail);
             if (memberUser == null)
             {
@@ -51,7 +51,7 @@ namespace VetKlinikRHTS.Data
                 {
                     UserName = memberEmail,
                     Email = memberEmail,
-                    FullName = "Örnek Hasta Sahibi",
+                    FullName = "Üye",
                     EmailConfirmed = true
                 };
 

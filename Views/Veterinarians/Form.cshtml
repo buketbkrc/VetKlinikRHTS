@@ -10,18 +10,7 @@
     ViewData["Title"] = pageTitle;
     var allServices = ViewBag.AllServices as List<Service> ?? new List<Service>();
     var selectedSet = Model.SelectedServiceIds?.ToHashSet() ?? new HashSet<int>();
-
-    string DayNameTr(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => "Pazartesi",
-        DayOfWeek.Tuesday => "Salı",
-        DayOfWeek.Wednesday => "Çarşamba",
-        DayOfWeek.Thursday => "Perşembe",
-        DayOfWeek.Friday => "Cuma",
-        DayOfWeek.Saturday => "Cumartesi",
-        DayOfWeek.Sunday => "Pazar",
-        _ => day.ToString()
-    };
+    var trCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -142,7 +131,7 @@
                 @foreach (var slot in Model.ExistingAvailabilities)
                 {
                     <span class="badge bg-light text-dark border">
-                        @DayNameTr(slot.DayOfWeek) @slot.StartTime.ToString("HH:mm") - @slot.EndTime.ToString("HH:mm")
+                        @trCulture.DateTimeFormat.GetDayName(slot.DayOfWeek) @slot.StartTime.ToString("HH:mm") - @slot.EndTime.ToString("HH:mm")
                     </span>
                 }
             </div>

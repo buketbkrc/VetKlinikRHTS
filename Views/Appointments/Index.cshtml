@@ -29,7 +29,7 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <h1 class="h4 fw-bold mb-0">@ViewData["Title"]</h1>
-    @if (!isAdmin)
+    @if (User.IsInRole("Üye"))
     {
         <a asp-action="Create" class="btn btn-vet-primary">Yeni Randevu Al</a>
     }
@@ -76,63 +76,70 @@
 }
 else
 {
-    <div class="vet-card p-3">
+    <div class="vet-card">
         <div class="table-responsive">
-            <table class="table align-middle mb-0">
-                <thead>
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
                     <tr>
-                        <th>Tarih ve Saat</th>
+                        <th class="text-nowrap">Tarih ve Saat</th>
                         <th>Hasta</th>
                         <th>Veteriner Hekim</th>
                         <th>Hizmet</th>
                         <th>Durum</th>
                         <th>Şikayet / Not</th>
                         <th>Muayene Notu</th>
-                        <th class="text-end">İşlemler</th>
+                        <th class="text-end text-nowrap">İşlemler</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var item in Model)
                     {
                         <tr>
-                            <td class="fw-semibold">@item.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
-                            <td>@item.Pet?.Name</td>
+                            <td class="fw-semibold text-nowrap">@item.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td class="text-nowrap">@item.Pet?.Name</td>
                             <td>@item.Veterinarian?.FullName</td>
                             <td>
-                                <div>@item.Service?.Name</div>
+                                <div class="text-nowrap">@item.Service?.Name</div>
                                 @if (item.Service != null)
                                 {
-                                    <div class="text-secondary small">@item.Service.DurationMinutes dk • @item.Service.Price.ToString("N2") ₺</div>
+                                    <div class="text-secondary small text-nowrap">@item.Service.DurationMinutes dk • @item.Service.Price.ToString("N2") ₺</div>
                                 }
                             </td>
-                            <td>
+                            <td class="text-nowrap">
                                 <span class="badge @GetBadgeClass(item.Status)">@GetStatusText(item.Status)</span>
                             </td>
                             <td>@(string.IsNullOrWhiteSpace(item.Notes) ? "-" : item.Notes)</td>
                             <td>@(string.IsNullOrWhiteSpace(item.ExaminationNote) ? "-" : item.ExaminationNote)</td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
                                 @if (canManageStatus)
                                 {
-                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                    <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-nowrap">
                                         @if (item.Status == AppointmentStatus.Pending)
                                         {
-                                            <form asp-action="UpdateStatus" method="post" class="d-inline">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="id" value="@item.Id" />
-                                                <input type="hidden" name="newStatus" value="@AppointmentStatus.Confirmed" />
-                                                <input type="hidden" name="statusFilter" value="@currentFilter" />
-                                                <button type="submit" class="btn btn-sm btn-success">Onayla</button>
-                                            </form>
+                                            if (item.AppointmentDateTime > DateTime.Now)
+                                            {
+                                                <form asp-action="UpdateStatus" method="post" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@item.Id" />
+                                                    <input type="hidden" name="newStatus" value="@AppointmentStatus.Confirmed" />
+                                                    <input type="hidden" name="statusFilter" value="@currentFilter" />
+                                                    <button type="submit" class="btn btn-sm btn-success text-nowrap">Onayla</button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-light text-danger border">Süresi Geçti</span>
+                                            }
                                         }
                                         @if (item.Status == AppointmentStatus.Confirmed)
                                         {
-                                            <form asp-action="UpdateStatus" method="post" class="d-inline-flex align-items-center gap-1">
+                                            <form asp-action="UpdateStatus" method="post" class="d-inline-flex align-items-center gap-1 flex-nowrap">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="id" value="@item.Id" />
                                                 <input type="hidden" name="newStatus" value="@AppointmentStatus.Completed" />
                                                 <input type="hidden" name="statusFilter" value="@currentFilter" />
                                                 <input type="text" name="examinationNote" class="form-control form-control-sm"
-                                                       placeholder="Muayene notu..." maxlength="1000" style="width: 160px;" />
+                                                       placeholder="Muayene notu..." maxlength="1000" style="width: 130px;" />
                                                 <button type="submit" class="btn btn-sm btn-primary text-nowrap">Tamamla</button>
                                             </form>
                                         }
@@ -144,10 +151,19 @@ else
                                                 <input type="hidden" name="id" value="@item.Id" />
                                                 <input type="hidden" name="newStatus" value="@AppointmentStatus.Cancelled" />
                                                 <input type="hidden" name="statusFilter" value="@currentFilter" />
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">İptal Et</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">İptal Et</button>
                                             </form>
                                         }
-                                        @if (item.Status == AppointmentStatus.Completed || item.Status == AppointmentStatus.Cancelled)
+                                        @if (item.Status == AppointmentStatus.Completed &&
+                                             item.Service != null &&
+                                             item.Service.Name.Contains("Aşı", StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <a asp-controller="Vaccinations" asp-action="Index" asp-route-petId="@item.PetId"
+                                               class="btn btn-sm btn-vet-outline text-nowrap">
+                                                Aşı Takibi
+                                            </a>
+                                        }
+                                        else if (item.Status == AppointmentStatus.Completed || item.Status == AppointmentStatus.Cancelled)
                                         {
                                             <span class="text-secondary small">-</span>
                                         }

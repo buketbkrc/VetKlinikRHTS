@@ -13,50 +13,34 @@
         <span class="small">Randevu • Muayene • Aşı Takibi</span>
     </div>
 </div>
-
 <!-- Karşılama Alanı -->
 <section class="vet-hero mb-4">
-    <div class="row align-items-center">
-        <div class="col-lg-8">
-            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle mb-2">
-                Veteriner Kliniği Randevu ve Hasta Takip Sistemi
-            </span>
-            <h1 class="h3 fw-bold mb-2">Evcil Hayvan Sağlığı, Randevu ve Aşı Takibi Tek Merkezde</h1>
-            <p class="text-secondary mb-3">
-                Klinik hizmetlerini inceleyin, uygun veteriner hekim ve saat aralığını seçerek randevu oluşturun,
-                evcil hayvanlarınızın muayene ve aşı geçmişini düzenli olarak takip edin.
-            </p>
-            <div class="d-flex flex-wrap gap-2">
-                @if (isStaff)
-                {
-                    <a asp-controller="Appointments" asp-action="Index" class="btn btn-vet-primary">
-                        <i class="bi bi-calendar-check me-1"></i> Randevuları Yönet
-                    </a>
-                }
-                else
-                {
-                    <a asp-controller="Appointments" asp-action="Create" class="btn btn-vet-primary">
-                        <i class="bi bi-calendar-plus me-1"></i> Hemen Randevu Al
-                    </a>
-                }
-                <a asp-controller="Veterinarians" asp-action="Index" class="btn btn-vet-outline">
-                    <i class="bi bi-person-badge me-1"></i> Hekimleri &amp; Saatleri Gör
-                </a>
-            </div>
-        </div>
-        <div class="col-lg-4 mt-3 mt-lg-0">
-            <div class="p-3 rounded border" style="background-color: var(--vet-surface-soft); border-color: var(--vet-border) !important;">
-                <div class="fw-semibold text-primary-emphasis mb-2">Öne Çıkan Özellikler</div>
-                <ul class="list-unstyled small mb-0 text-secondary">
-                    <li class="mb-1"><i class="bi bi-check-circle-fill text-primary me-1"></i> Müsaitlik ve çakışma kontrollü randevu</li>
-                    <li class="mb-1"><i class="bi bi-check-circle-fill text-primary me-1"></i> Muayene notu ve aşı takvimi takibi</li>
-                    <li><i class="bi bi-shield-lock-fill text-primary me-1"></i> Rol bazlı güvenli erişim ve MCP desteği</li>
-                </ul>
-            </div>
-        </div>
+    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle mb-2">
+        Veteriner Kliniği Randevu ve Hasta Takip Sistemi
+    </span>
+    <h1 class="h3 fw-bold mb-2">Evcil Hayvan Sağlığı, Randevu ve Aşı Takibi Tek Merkezde</h1>
+    <p class="text-secondary mb-3">
+        Klinik hizmetlerini inceleyin, uygun veteriner hekim ve saat aralığını seçerek randevu oluşturun,
+        evcil hayvanlarınızın muayene ve aşı geçmişini düzenli olarak takip edin.
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+        @if (isStaff)
+        {
+            <a asp-controller="Appointments" asp-action="Index" class="btn btn-vet-primary">
+                <i class="bi bi-calendar-check me-1"></i> Randevuları Yönet
+            </a>
+        }
+        else
+        {
+            <a asp-controller="Appointments" asp-action="Create" class="btn btn-vet-primary">
+                <i class="bi bi-calendar-plus me-1"></i> Hemen Randevu Al
+            </a>
+        }
+        <a asp-controller="Veterinarians" asp-action="Index" class="btn btn-vet-outline">
+            <i class="bi bi-person-badge me-1"></i> Hekimleri &amp; Saatleri Gör
+        </a>
     </div>
 </section>
-
 <!-- Sistem Modülleri -->
 <section id="moduller" class="mb-4">
     <h2 class="vet-section-title">Sistem Modülleri</h2>
@@ -140,7 +124,6 @@
         </div>
     </div>
 </section>
-
 <!-- Kullanıcı Rolleri -->
 <section id="roller">
     <h2 class="vet-section-title">Kullanıcı Rolleri ve Yetki Ayrımı</h2>

@@ -23,7 +23,6 @@ namespace VetKlinikRHTS.Controllers.API
         {
             var query = _context.Veterinarians
                 .AsNoTracking()
-                .Include(v => v.Clinic)
                 .Where(v => v.IsActive)
                 .AsQueryable();
 
@@ -34,7 +33,7 @@ namespace VetKlinikRHTS.Controllers.API
 
             if (!string.IsNullOrWhiteSpace(specialization))
             {
-                var term = specialization.Trim().ToLowerInvariant();
+                var term = specialization.Trim().ToLower();
                 query = query.Where(v => v.Specialization != null && v.Specialization.ToLower().Contains(term));
             }
 
@@ -61,7 +60,6 @@ namespace VetKlinikRHTS.Controllers.API
         {
             var vet = await _context.Veterinarians
                 .AsNoTracking()
-                .Include(v => v.Clinic)
                 .Where(v => v.Id == id)
                 .Select(v => new VeterinarianApiDto
                 {

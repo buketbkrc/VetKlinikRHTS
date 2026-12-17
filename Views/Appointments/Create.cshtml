@@ -1,9 +1,11 @@
 ﻿@model VetKlinikRHTS.Models.Appointment
 @using VetKlinikRHTS.Controllers
+@using System.Text.Json
 
 @{
     ViewData["Title"] = "Yeni Randevu Al";
     var workloads = ViewBag.VetWorkloads as List<VetWorkloadItem> ?? new List<VetWorkloadItem>();
+    var dueVaccines = ViewBag.DueVaccines as List<DueVaccineOptionItem> ?? new List<DueVaccineOptionItem>();
     var maxCount = workloads.Any() ? Math.Max(workloads.Max(w => w.AppointmentCount), 1) : 1;
 }
 
@@ -30,6 +32,12 @@
                         <option value="">-- Hizmet Seçiniz --</option>
                     </select>
                     <span asp-validation-for="ServiceId" class="text-danger small"></span>
+                </div>
+
+                <div id="vaccineReasonBox" class="mb-3 p-3 rounded border bg-light-subtle d-none">
+                    <label for="vaccineReasonSelect" class="form-label small fw-semibold mb-1">Aşı Seçimi (Varsa geciken/yaklaşan aşıyı seçin)</label>
+                    <select id="vaccineReasonSelect" class="form-select form-select-sm"></select>
+                    <div class="form-text">Seçilen aşı adı notlara otomatik yazılır ve randevu tamamlandığında Aşı Takibi'ne işlenir.</div>
                 </div>
 
                 <div class="mb-3">
@@ -125,11 +133,16 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         (function () {
+            const petSelect = document.getElementById('PetId');
             const serviceSelect = document.getElementById('ServiceId');
             const dateInput = document.getElementById('AppointmentDateTime');
             const vetSelect = document.getElementById('VeterinarianId');
+            const notesInput = document.getElementById('Notes');
             const slotsBox = document.getElementById('availableSlotsBox');
             const slotsContent = document.getElementById('availableSlotsContent');
+            const vaccineReasonBox = document.getElementById('vaccineReasonBox');
+            const vaccineReasonSelect = document.getElementById('vaccineReasonSelect');
+            const dueVaccines = @Html.Raw(JsonSerializer.Serialize(dueVaccines, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
 
             if (!(serviceSelect instanceof HTMLSelectElement) ||
                 !(dateInput instanceof HTMLInputElement) ||
@@ -137,6 +150,64 @@
                 !slotsBox ||
                 !slotsContent) {
                 return;
+            }
+
+            function refreshVaccineReasons() {
+                if (!(serviceSelect instanceof HTMLSelectElement) ||
+                    !(petSelect instanceof HTMLSelectElement) ||
+                    !(vaccineReasonBox instanceof HTMLElement) ||
+                    !(vaccineReasonSelect instanceof HTMLSelectElement) ||
+                    !(notesInput instanceof HTMLTextAreaElement)) {
+                    return;
+                }
+
+                const selectedServiceText = serviceSelect.options[serviceSelect.selectedIndex]?.text || '';
+                const isVaccineService = selectedServiceText.toLocaleLowerCase('tr-TR').includes('aşı');
+
+                if (!isVaccineService) {
+                    vaccineReasonBox.classList.add('d-none');
+                    return;
+                }
+
+                vaccineReasonBox.classList.remove('d-none');
+                const petId = Number(petSelect.value || 0);
+                const items = Array.isArray(dueVaccines)
+                    ? dueVaccines.filter(v => v.petId === petId)
+                    : [];
+
+                vaccineReasonSelect.innerHTML = '';
+
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = '';
+                defaultOpt.textContent = '-- Yeni / Diğer Aşı (Notlara yazacağım) --';
+                vaccineReasonSelect.appendChild(defaultOpt);
+
+                for (const item of items) {
+                    const opt = document.createElement('option');
+                    opt.value = item.vaccineName;
+                    const statusLabel = item.isOverdue ? 'Gecikmiş' : 'Yaklaşan';
+                    const apptLabel = item.hasAppointment ? ' • Randevusu mevcut' : '';
+                    opt.textContent = `${item.vaccineName} (${statusLabel} • ${item.nextDueDateText}${apptLabel})`;
+                    vaccineReasonSelect.appendChild(opt);
+                }
+
+                const currentNote = (notesInput.value || '').trim().toLowerCase();
+                const matched = items.find(i => i.vaccineName.toLowerCase() === currentNote);
+                if (matched) {
+                    vaccineReasonSelect.value = matched.vaccineName;
+                }
+            }
+
+            if (vaccineReasonSelect instanceof HTMLSelectElement && notesInput instanceof HTMLTextAreaElement) {
+                vaccineReasonSelect.addEventListener('change', () => {
+                    if (vaccineReasonSelect.value) {
+                        notesInput.value = vaccineReasonSelect.value;
+                    }
+                });
+            }
+
+            if (petSelect instanceof HTMLSelectElement) {
+                petSelect.addEventListener('change', refreshVaccineReasons);
             }
 
             async function loadAvailableSlots() {
@@ -207,8 +278,12 @@
                 }
             }
 
-            serviceSelect.addEventListener('change', loadAvailableSlots);
+            serviceSelect.addEventListener('change', () => {
+                refreshVaccineReasons();
+                loadAvailableSlots();
+            });
             dateInput.addEventListener('change', loadAvailableSlots);
+            refreshVaccineReasons();
         })();
     </script>
 }

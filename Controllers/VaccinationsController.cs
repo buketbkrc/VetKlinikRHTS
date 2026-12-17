@@ -35,6 +35,10 @@ namespace VetKlinikRHTS.Controllers
 
             bool isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
             var list = await _vaccineService.GetVaccinesAsync(user.Id, isStaff, petId, filter);
+            var renewedIds = string.IsNullOrEmpty(filter)
+                ? VaccineService.GetRenewedRecordIds(list)
+                : new HashSet<int>();
+            var activeAppointmentsByPet = await _vaccineService.GetActiveVaccineAppointmentsAsync(list.Select(v => v.PetId));
 
             var today = DateOnly.FromDateTime(DateTime.Today);
             var threshold = today.AddDays(30);
@@ -60,8 +64,11 @@ namespace VetKlinikRHTS.Controllers
             ViewBag.SelectedPetId = petId;
             ViewBag.Filter = filter;
             ViewBag.IsStaff = isStaff;
+            ViewBag.IsMember = User.IsInRole("Üye");
             ViewBag.Today = today;
             ViewBag.Threshold = threshold;
+            ViewBag.RenewedIds = renewedIds;
+            ViewBag.ActiveAppointmentsByPet = activeAppointmentsByPet;
 
             return View(list);
         }

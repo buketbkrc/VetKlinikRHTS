@@ -1,5 +1,7 @@
 ﻿@model IEnumerable<VetKlinikRHTS.Models.VaccineRecord>
 @using Microsoft.AspNetCore.Mvc.Rendering
+@using VetKlinikRHTS.Models
+@using VetKlinikRHTS.Services
 
 @{
     ViewData["Title"] = "Aşı Takibi";
@@ -7,8 +9,12 @@
     var selectedPetId = ViewBag.SelectedPetId as int?;
     var filter = ViewBag.Filter as string ?? string.Empty;
     var isStaff = ViewBag.IsStaff as bool? ?? false;
+    var isMember = ViewBag.IsMember as bool? ?? false;
     var today = ViewBag.Today as DateOnly? ?? DateOnly.FromDateTime(DateTime.Today);
     var threshold = ViewBag.Threshold as DateOnly? ?? today.AddDays(30);
+    var renewedIds = ViewBag.RenewedIds as HashSet<int> ?? new HashSet<int>();
+    var activeAppointmentsByPet = ViewBag.ActiveAppointmentsByPet as Dictionary<int, List<Appointment>>
+        ?? new Dictionary<int, List<Appointment>>();
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -88,10 +94,21 @@
                 {
                     foreach (var item in Model)
                     {
+                        bool isRenewed = renewedIds.Contains(item.Id);
+                        bool isDueOrOverdue = !isRenewed && item.NextDueDate.HasValue && item.NextDueDate.Value <= threshold;
+                        Appointment? scheduledAppt = isDueOrOverdue
+                            ? VaccineService.FindMatchingAppointment(item, activeAppointmentsByPet)
+                            : null;
+
                         string badgeClass = "bg-secondary-subtle text-secondary";
                         string statusText = "Tarih Yok";
 
-                        if (item.NextDueDate.HasValue)
+                        if (isRenewed)
+                        {
+                            badgeClass = "bg-info-subtle text-info-emphasis";
+                            statusText = "Yenilendi";
+                        }
+                        else if (item.NextDueDate.HasValue)
                         {
                             if (item.NextDueDate.Value < today)
                             {
@@ -121,10 +138,25 @@
                             <td>@(item.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</td>
                             <td>
                                 <span class="badge @badgeClass">@statusText</span>
+                                @if (scheduledAppt != null)
+                                {
+                                    var apptStatusText = scheduledAppt.Status == AppointmentStatus.Confirmed ? "Onaylandı" : "Beklemede";
+                                    <div class="small text-primary mt-1">
+                                        <i class="bi bi-calendar-check me-1"></i>Randevu: @scheduledAppt.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm") (@apptStatusText)
+                                    </div>
+                                }
                             </td>
                             <td>@(string.IsNullOrWhiteSpace(item.BatchNumber) ? "-" : item.BatchNumber)</td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
+                                    @if (isMember && isDueOrOverdue && scheduledAppt == null)
+                                    {
+                                        <a asp-controller="Appointments"
+                                           asp-action="Create"
+                                           asp-route-petId="@item.PetId"
+                                           asp-route-vaccineName="@item.VaccineName"
+                                           class="btn btn-sm btn-vet-primary">Randevu Al</a>
+                                    }
                                     <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-vet-outline">Detay</a>
                                     @if (isStaff)
                                     {

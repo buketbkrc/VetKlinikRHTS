@@ -53,6 +53,7 @@ namespace VetKlinikRHTS.Mcp
 
             bool isStaff = user!.IsInRole("Admin") || user.IsInRole("Veteriner");
             var records = await _vaccineService.GetVaccinesAsync(userId, isStaff, petName: hayvanAdi);
+            var renewedIds = VaccineService.GetRenewedRecordIds(records);
 
             var today = DateOnly.FromDateTime(DateTime.Today);
             var threshold = today.AddDays(30);
@@ -63,13 +64,15 @@ namespace VetKlinikRHTS.Mcp
                 asiAdi = v.VaccineName,
                 uygulamaTarihi = v.AdministeredDate.ToString("yyyy-MM-dd"),
                 sonrakiDozTarihi = v.NextDueDate?.ToString("yyyy-MM-dd"),
-                durum = !v.NextDueDate.HasValue
-                    ? "Tarih Yok"
-                    : v.NextDueDate.Value < today
-                        ? "Gecikmiş"
-                        : v.NextDueDate.Value <= threshold
-                            ? "Yaklaşıyor"
-                            : "Güncel",
+                durum = renewedIds.Contains(v.Id)
+                    ? "Güncel"
+                    : !v.NextDueDate.HasValue
+                        ? "Tarih Yok"
+                        : v.NextDueDate.Value < today
+                            ? "Gecikmiş"
+                            : v.NextDueDate.Value <= threshold
+                                ? "Yaklaşıyor"
+                                : "Güncel",
                 notlar = v.Notes
             }).ToList();
 
@@ -86,7 +89,7 @@ namespace VetKlinikRHTS.Mcp
             [Description("Veteriner hekim ID")] int veterinarianId,
             [Description("Hizmet ID")] int serviceId,
             [Description("Tarih ve saat (yyyy-AA-ggTHH:mm, örn: 2026-12-21T10:00)")] string tarihSaat,
-            [Description("Randevu notu (isteğe bağlı)")] string? notlar = null)
+            [Description("Randevu notu (isteğe bağlı)")] string notlar = "")
         {
             var user = _httpContextAccessor.HttpContext?.User;
             var userId = user?.FindFirstValue(ClaimTypes.NameIdentifier);

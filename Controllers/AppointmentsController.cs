@@ -15,15 +15,18 @@ namespace VetKlinikRHTS.Controllers
         private readonly VetKlinikDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly AppointmentService _appointmentService;
+        private readonly VaccineService _vaccineService;
 
         public AppointmentsController(
             VetKlinikDbContext context,
             UserManager<ApplicationUser> userManager,
-            AppointmentService appointmentService)
+            AppointmentService appointmentService,
+            VaccineService vaccineService)
         {
             _context = context;
             _userManager = userManager;
             _appointmentService = appointmentService;
+            _vaccineService = vaccineService;
         }
 
         public async Task<IActionResult> Index(AppointmentStatus? statusFilter = null)
@@ -74,7 +77,7 @@ namespace VetKlinikRHTS.Controllers
 
         [HttpGet]
         [Authorize(Roles = "Üye")]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(int? petId = null, string? vaccineName = null)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -82,10 +85,26 @@ namespace VetKlinikRHTS.Controllers
 
             await LoadCreateFormDataAsync(userId);
 
-            return View(new Appointment
+            var model = new Appointment
             {
-                AppointmentDateTime = DateTime.Today.AddDays(1).AddHours(10)
-            });
+                AppointmentDateTime = DateTime.Today.AddDays(1).AddHours(10),
+                PetId = petId ?? 0,
+                Notes = string.IsNullOrWhiteSpace(vaccineName) ? null : vaccineName.Trim()
+            };
+
+            if (!string.IsNullOrWhiteSpace(vaccineName))
+            {
+                var vaccineServiceId = await _context.Services
+                    .AsNoTracking()
+                    .Where(s => s.Name.Contains("Aşı"))
+                    .Select(s => (int?)s.Id)
+                    .FirstOrDefaultAsync();
+
+                if (vaccineServiceId.HasValue)
+                    model.ServiceId = vaccineServiceId.Value;
+            }
+
+            return View(model);
         }
 
         [HttpPost]
@@ -222,9 +241,22 @@ namespace VetKlinikRHTS.Controllers
                 .Select(g => new { VetId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.VetId, x => x.Count);
 
+            var dueVaccines = await _vaccineService.GetVaccinesAsync(userId, isStaff: false, filter: "due");
+            var activeByPet = await _vaccineService.GetActiveVaccineAppointmentsAsync(userPets.Select(p => p.Id));
+            var today = DateOnly.FromDateTime(DateTime.Today);
+
             ViewBag.Pets = new SelectList(userPets, "Id", "Name");
             ViewBag.Veterinarians = new SelectList(vets, "Id", "FullName");
             ViewBag.Services = new SelectList(services, "Id", "Label");
+
+            ViewBag.DueVaccines = dueVaccines.Select(v => new DueVaccineOptionItem
+            {
+                PetId = v.PetId,
+                VaccineName = v.VaccineName,
+                NextDueDateText = v.NextDueDate?.ToString("dd.MM.yyyy") ?? "",
+                IsOverdue = v.NextDueDate.HasValue && v.NextDueDate.Value < today,
+                HasAppointment = VaccineService.FindMatchingAppointment(v, activeByPet) != null
+            }).ToList();
 
             ViewBag.VetWorkloads = vets.Select(v => new VetWorkloadItem
             {
@@ -234,6 +266,15 @@ namespace VetKlinikRHTS.Controllers
                 AppointmentCount = vetCounts.TryGetValue(v.Id, out var c) ? c : 0
             }).ToList();
         }
+    }
+
+    public class DueVaccineOptionItem
+    {
+        public int PetId { get; set; }
+        public string VaccineName { get; set; } = string.Empty;
+        public string NextDueDateText { get; set; } = string.Empty;
+        public bool IsOverdue { get; set; }
+        public bool HasAppointment { get; set; }
     }
 
     public class VetWorkloadItem

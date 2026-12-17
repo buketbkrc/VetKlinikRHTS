@@ -87,19 +87,6 @@ namespace VetKlinikRHTS.Controllers
                 if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
                     return Redirect(returnUrl);
 
-                var user = await _userManager.FindByEmailAsync(model.Email);
-                if (user != null)
-                {
-                    if (await _userManager.IsInRoleAsync(user, "Admin"))
-                        return RedirectToAction("Index", "Home");
-
-                    if (await _userManager.IsInRoleAsync(user, "Veteriner"))
-                        return RedirectToAction("Index", "Home");
-
-                    if (await _userManager.IsInRoleAsync(user, "Üye"))
-                        return RedirectToAction("Index", "Home");
-                }
-
                 return RedirectToAction("Index", "Home");
             }
 

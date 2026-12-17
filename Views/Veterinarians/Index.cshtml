@@ -10,18 +10,7 @@
     string searchTerm = ViewBag.SearchTerm as string ?? string.Empty;
     var availMap = ViewBag.AvailabilitiesByVet as Dictionary<int, List<VetAvailability>> ?? new();
     bool isAdmin = User.IsInRole("Admin");
-
-    string DayNameTr(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => "Pzt",
-        DayOfWeek.Tuesday => "Sal",
-        DayOfWeek.Wednesday => "Çar",
-        DayOfWeek.Thursday => "Per",
-        DayOfWeek.Friday => "Cum",
-        DayOfWeek.Saturday => "Cmt",
-        DayOfWeek.Sunday => "Paz",
-        _ => day.ToString()
-    };
+    var trCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -167,7 +156,7 @@ else
                                     @foreach (var s in slots)
                                     {
                                         <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
-                                            @DayNameTr(s.DayOfWeek) @s.StartTime.ToString("HH:mm")-@s.EndTime.ToString("HH:mm")
+                                            @trCulture.DateTimeFormat.GetAbbreviatedDayName(s.DayOfWeek) @s.StartTime.ToString("HH:mm")-@s.EndTime.ToString("HH:mm")
                                         </span>
                                     }
                                 </div>

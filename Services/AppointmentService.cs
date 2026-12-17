@@ -231,7 +231,9 @@ namespace VetKlinikRHTS.Services
             bool isAdmin,
             string? examinationNote = null)
         {
-            var appointment = await _context.Appointments.FindAsync(appointmentId);
+            var appointment = await _context.Appointments
+                .Include(a => a.Service)
+                .FirstOrDefaultAsync(a => a.Id == appointmentId);
             if (appointment == null)
                 return new(false, 404, null, "Randevu bulunamadı.");
 
@@ -259,9 +261,41 @@ namespace VetKlinikRHTS.Services
             if (!isValidTransition)
                 return new(false, 400, null, "Bu randevu için seçilen durum geçişi geçerli değil.");
 
-            if (newStatus == AppointmentStatus.Completed && !string.IsNullOrWhiteSpace(examinationNote))
+            if (newStatus == AppointmentStatus.Confirmed && appointment.AppointmentDateTime <= DateTime.Now)
+                return new(false, 400, null, "Tarihi geçmiş bir randevu onaylanamaz; yalnızca iptal edilebilir.");
+
+            if (newStatus == AppointmentStatus.Completed)
             {
-                appointment.ExaminationNote = examinationNote.Trim();
+                if (!string.IsNullOrWhiteSpace(examinationNote))
+                {
+                    appointment.ExaminationNote = examinationNote.Trim();
+                }
+
+                if (appointment.Service != null &&
+                    appointment.Service.Name.Contains("Aşı", StringComparison.OrdinalIgnoreCase))
+                {
+                    var administeredDate = DateOnly.FromDateTime(appointment.AppointmentDateTime);
+                    var vaccineName = !string.IsNullOrWhiteSpace(appointment.Notes) && appointment.Notes.Trim().Length <= 120
+                        ? appointment.Notes.Trim()
+                        : appointment.Service.Name;
+
+                    bool alreadyExists = await _context.VaccineRecords.AnyAsync(v =>
+                        v.PetId == appointment.PetId &&
+                        v.AdministeredDate == administeredDate &&
+                        v.VaccineName == vaccineName);
+
+                    if (!alreadyExists)
+                    {
+                        _context.VaccineRecords.Add(new VaccineRecord
+                        {
+                            PetId = appointment.PetId,
+                            VaccineName = vaccineName,
+                            AdministeredDate = administeredDate,
+                            NextDueDate = administeredDate.AddYears(1),
+                            Notes = appointment.ExaminationNote
+                        });
+                    }
+                }
             }
 
             appointment.Status = newStatus;

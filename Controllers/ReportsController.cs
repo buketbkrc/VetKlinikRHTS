@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VetKlinikRHTS.Data;
 using VetKlinikRHTS.Models;
+using VetKlinikRHTS.Services;
 
 namespace VetKlinikRHTS.Controllers
 {
@@ -14,11 +15,16 @@ namespace VetKlinikRHTS.Controllers
     {
         private readonly VetKlinikDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly VaccineService _vaccineService;
 
-        public ReportsController(VetKlinikDbContext context, UserManager<ApplicationUser> userManager)
+        public ReportsController(
+            VetKlinikDbContext context,
+            UserManager<ApplicationUser> userManager,
+            VaccineService vaccineService)
         {
             _context = context;
             _userManager = userManager;
+            _vaccineService = vaccineService;
         }
 
         public async Task<IActionResult> Index(DateTime? from, DateTime? to)
@@ -26,13 +32,7 @@ namespace VetKlinikRHTS.Controllers
             var (start, end) = GetRange(from, to);
             var rows = await GetVetRowsAsync(start, end);
 
-            var dueLimit = DateOnly.FromDateTime(DateTime.Today.AddDays(30));
-            var dueVac = await _context.VaccineRecords
-                .AsNoTracking()
-                .Include(v => v.Pet).ThenInclude(p => p!.Owner)
-                .Where(v => v.NextDueDate != null && v.NextDueDate <= dueLimit)
-                .OrderBy(v => v.NextDueDate)
-                .ToListAsync();
+            var dueVac = await GetDueVaccinationsAsync();
 
             return View(new ReportViewModel
             {
@@ -64,14 +64,7 @@ namespace VetKlinikRHTS.Controllers
         public async Task<IActionResult> ExportVaccinationsCsv()
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
-            var limit = DateOnly.FromDateTime(DateTime.Today.AddDays(30));
-
-            var list = await _context.VaccineRecords
-                .AsNoTracking()
-                .Include(v => v.Pet).ThenInclude(p => p!.Owner)
-                .Where(v => v.NextDueDate != null && v.NextDueDate <= limit)
-                .OrderBy(v => v.NextDueDate)
-                .ToListAsync();
+            var list = await GetDueVaccinationsAsync();
 
             var sb = new StringBuilder("Aşı;Hasta;Sahibi;Tarih;Durum\n");
             foreach (var v in list)
@@ -121,6 +114,11 @@ namespace VetKlinikRHTS.Controllers
                 })
                 .OrderByDescending(x => x.Revenue)
                 .ToList();
+        }
+
+        private Task<List<VaccineRecord>> GetDueVaccinationsAsync()
+        {
+            return _vaccineService.GetVaccinesAsync(string.Empty, isStaff: true, filter: "due");
         }
 
         private static (DateTime Start, DateTime End) GetRange(DateTime? from, DateTime? to)

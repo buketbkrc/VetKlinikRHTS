@@ -63,23 +63,9 @@ namespace VetKlinikRHTS.Controllers.API
 
             var items = await query
                 .OrderByDescending(a => a.AppointmentDateTime)
-                .Select(a => new AppointmentApiDto
-                {
-                    Id = a.Id,
-                    AppointmentDateTime = a.AppointmentDateTime,
-                    Status = a.Status.ToString(),
-                    PetId = a.PetId,
-                    PetName = a.Pet != null ? a.Pet.Name : null,
-                    VeterinarianId = a.VeterinarianId,
-                    VeterinarianName = a.Veterinarian != null ? a.Veterinarian.FullName : null,
-                    ServiceId = a.ServiceId,
-                    ServiceName = a.Service != null ? a.Service.Name : null,
-                    Notes = a.Notes,
-                    ExaminationNote = a.ExaminationNote
-                })
                 .ToListAsync();
 
-            return Ok(items);
+            return Ok(items.Select(ToDto).ToList());
         }
 
         [HttpGet("{id:int}")]
@@ -116,20 +102,7 @@ namespace VetKlinikRHTS.Controllers.API
                 }
             }
 
-            return Ok(new AppointmentApiDto
-            {
-                Id = item.Id,
-                AppointmentDateTime = item.AppointmentDateTime,
-                Status = item.Status.ToString(),
-                PetId = item.PetId,
-                PetName = item.Pet?.Name,
-                VeterinarianId = item.VeterinarianId,
-                VeterinarianName = item.Veterinarian?.FullName,
-                ServiceId = item.ServiceId,
-                ServiceName = item.Service?.Name,
-                Notes = item.Notes,
-                ExaminationNote = item.ExaminationNote
-            });
+            return Ok(ToDto(item));
         }
 
         [HttpGet("available-slots")]
@@ -166,20 +139,7 @@ namespace VetKlinikRHTS.Controllers.API
                 return StatusCode(result.StatusCode, new { message = result.ErrorMessage });
 
             var appointment = result.Appointment!;
-            return CreatedAtAction(nameof(GetById), new { id = appointment.Id }, new AppointmentApiDto
-            {
-                Id = appointment.Id,
-                AppointmentDateTime = appointment.AppointmentDateTime,
-                Status = appointment.Status.ToString(),
-                PetId = appointment.PetId,
-                PetName = appointment.Pet?.Name,
-                VeterinarianId = appointment.VeterinarianId,
-                VeterinarianName = appointment.Veterinarian?.FullName,
-                ServiceId = appointment.ServiceId,
-                ServiceName = appointment.Service?.Name,
-                Notes = appointment.Notes,
-                ExaminationNote = appointment.ExaminationNote
-            });
+            return CreatedAtAction(nameof(GetById), new { id = appointment.Id }, ToDto(appointment));
         }
 
         [HttpPatch("{id:int}/status")]
@@ -214,6 +174,21 @@ namespace VetKlinikRHTS.Controllers.API
                 .Where(v => v.UserId == userId)
                 .Select(v => (int?)v.Id)
                 .FirstOrDefaultAsync();
+
+        private static AppointmentApiDto ToDto(Appointment a) => new()
+        {
+            Id = a.Id,
+            AppointmentDateTime = a.AppointmentDateTime,
+            Status = a.Status.ToString(),
+            PetId = a.PetId,
+            PetName = a.Pet?.Name,
+            VeterinarianId = a.VeterinarianId,
+            VeterinarianName = a.Veterinarian?.FullName,
+            ServiceId = a.ServiceId,
+            ServiceName = a.Service?.Name,
+            Notes = a.Notes,
+            ExaminationNote = a.ExaminationNote
+        };
     }
 
     public sealed class AppointmentApiDto

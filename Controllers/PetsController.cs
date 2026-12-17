@@ -12,11 +12,19 @@ namespace VetKlinikRHTS.Controllers
     {
         private readonly VetKlinikDbContext _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IWebHostEnvironment _env;
 
-        public PetsController(VetKlinikDbContext context, UserManager<ApplicationUser> userManager)
+        private static readonly string[] AllowedPhotoExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+        private const long MaxPhotoBytes = 2 * 1024 * 1024;
+
+        public PetsController(
+            VetKlinikDbContext context,
+            UserManager<ApplicationUser> userManager,
+            IWebHostEnvironment env)
         {
             _context = context;
             _userManager = userManager;
+            _env = env;
         }
 
         public async Task<IActionResult> Index()
@@ -56,7 +64,7 @@ namespace VetKlinikRHTS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Pet model)
+        public async Task<IActionResult> Create(Pet model, IFormFile? photoFile)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -65,9 +73,17 @@ namespace VetKlinikRHTS.Controllers
             model.OwnerId = userId;
             ModelState.Remove(nameof(Pet.OwnerId));
 
-            if (!ModelState.IsValid)
-                return View("PetForm", model);
+            var (photoOk, savedPath, photoError) = await TrySavePhotoAsync(photoFile);
+            if (!photoOk)
+                ModelState.AddModelError(nameof(Pet.PhotoPath), photoError!);
 
+            if (!ModelState.IsValid)
+            {
+                DeletePhotoFile(savedPath);
+                return View("PetForm", model);
+            }
+
+            model.PhotoPath = savedPath;
             _context.Pets.Add(model);
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = "Evcil hayvan kaydı eklendi.";
@@ -93,7 +109,7 @@ namespace VetKlinikRHTS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Pet model)
+        public async Task<IActionResult> Edit(int id, Pet model, IFormFile? photoFile, bool removePhoto = false)
         {
             if (id != model.Id)
                 return BadRequest();
@@ -112,8 +128,16 @@ namespace VetKlinikRHTS.Controllers
             model.OwnerId = existingPet.OwnerId;
             ModelState.Remove(nameof(Pet.OwnerId));
 
+            var (photoOk, savedPath, photoError) = await TrySavePhotoAsync(photoFile);
+            if (!photoOk)
+                ModelState.AddModelError(nameof(Pet.PhotoPath), photoError!);
+
             if (!ModelState.IsValid)
+            {
+                DeletePhotoFile(savedPath);
+                model.PhotoPath = existingPet.PhotoPath;
                 return View("PetForm", model);
+            }
 
             existingPet.Name = model.Name;
             existingPet.Species = model.Species;
@@ -122,6 +146,17 @@ namespace VetKlinikRHTS.Controllers
             existingPet.WeightKg = model.WeightKg;
             existingPet.MicrochipNumber = model.MicrochipNumber;
             existingPet.Notes = model.Notes;
+
+            if (savedPath != null)
+            {
+                DeletePhotoFile(existingPet.PhotoPath);
+                existingPet.PhotoPath = savedPath;
+            }
+            else if (removePhoto && !string.IsNullOrWhiteSpace(existingPet.PhotoPath))
+            {
+                DeletePhotoFile(existingPet.PhotoPath);
+                existingPet.PhotoPath = null;
+            }
 
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = "Evcil hayvan bilgileri güncellendi.";
@@ -160,10 +195,52 @@ namespace VetKlinikRHTS.Controllers
                 _context.VaccineRecords.RemoveRange(vaccines);
             }
 
+            var oldPhotoPath = pet.PhotoPath;
             _context.Pets.Remove(pet);
             await _context.SaveChangesAsync();
+            DeletePhotoFile(oldPhotoPath);
+
             TempData["SuccessMessage"] = "Evcil hayvan kaydı silindi.";
             return RedirectToAction(nameof(Index));
+        }
+
+        private async Task<(bool Ok, string? RelativePath, string? ErrorMessage)> TrySavePhotoAsync(IFormFile? photoFile)
+        {
+            if (photoFile == null || photoFile.Length == 0)
+                return (true, null, null);
+
+            if (photoFile.Length > MaxPhotoBytes)
+                return (false, null, "Fotoğraf boyutu en fazla 2 MB olabilir.");
+
+            var ext = Path.GetExtension(photoFile.FileName).ToLowerInvariant();
+            if (!AllowedPhotoExtensions.Contains(ext))
+                return (false, null, "Yalnızca JPG, PNG veya WebP formatında fotoğraf yüklenebilir.");
+
+            var uploadsFolder = Path.Combine(_env.WebRootPath, "uploads", "pets");
+            Directory.CreateDirectory(uploadsFolder);
+
+            var fileName = $"{Guid.NewGuid():N}{ext}";
+            var fullPath = Path.Combine(uploadsFolder, fileName);
+
+            await using var stream = new FileStream(fullPath, FileMode.Create);
+            await photoFile.CopyToAsync(stream);
+
+            return (true, $"/uploads/pets/{fileName}", null);
+        }
+
+        private void DeletePhotoFile(string? relativePath)
+        {
+            if (string.IsNullOrWhiteSpace(relativePath))
+                return;
+
+            var uploadsRoot = Path.GetFullPath(Path.Combine(_env.WebRootPath, "uploads", "pets"));
+            var trimmed = relativePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+            var fullPath = Path.GetFullPath(Path.Combine(_env.WebRootPath, trimmed));
+
+            if (fullPath.StartsWith(uploadsRoot, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(fullPath))
+            {
+                System.IO.File.Delete(fullPath);
+            }
         }
     }
 }
