@@ -292,7 +292,9 @@ namespace VetKlinikRHTS.Services
                             VaccineName = vaccineName,
                             AdministeredDate = administeredDate,
                             NextDueDate = administeredDate.AddYears(1),
-                            Notes = appointment.ExaminationNote
+                            Notes = appointment.ExaminationNote is { Length: > 400 }
+                                ? appointment.ExaminationNote[..400]
+                                : appointment.ExaminationNote
                         });
                     }
                 }
