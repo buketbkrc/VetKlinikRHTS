@@ -102,9 +102,9 @@ Tüm REST API uçları entity yerine DTO döndürür, LINQ ile veritabanı filtr
 
 ### Örnek REST API İsteği ve Cevabı
 
-**İstek (`GET /api/appointments/available-slots?serviceId=2&date=2026-12-29`):**
+**İstek (`GET /api/veterinarians?clinicId=1&specialization=Cerrahi`):**
 ```http
-GET /api/appointments/available-slots?serviceId=2&date=2026-12-29 HTTP/1.1
+GET /api/veterinarians?clinicId=1&specialization=Cerrahi HTTP/1.1
 Host: localhost:7079
 Cookie: .AspNetCore.Identity.Application=<oturum_cerezi>
 ```
@@ -113,46 +113,51 @@ Cookie: .AspNetCore.Identity.Application=<oturum_cerezi>
 ```json
 [
   {
-    "veterinarianId": 2,
-    "veterinarianName": "Uzm. Vet. Hekim Zeynep Demir",
-    "specialization": "Küçük Hayvan",
-    "availableTimes": [
-      "09:30",
-      "10:00",
-      "10:30",
-      "11:00",
-      "11:30"
-    ]
+    "id": 1,
+    "fullName": "Uzm. Vet. Hekim Ahmet Kaya",
+    "specialization": "Cerrahi",
+    "biography": "Cerrahi müdahaleler, kısırlaştırma ve yumuşak doku operasyonları.",
+    "clinicId": 1,
+    "clinicName": "VetRHTS Merkez Kliniği",
+    "activeAppointmentCount": 2
   }
 ]
 ```
 
-**İstek (`POST /api/appointments`):**
-```json
-{
-  "petId": 2,
-  "veterinarianId": 2,
-  "serviceId": 3,
-  "appointmentDateTime": "2026-12-29T17:00:00",
-  "notes": "Kontrol ve diş temizliği"
-}
+**İstek (`GET /api/appointments/available-slots?serviceId=1&date=2026-12-23`):**
+```http
+GET /api/appointments/available-slots?serviceId=1&date=2026-12-23 HTTP/1.1
+Host: localhost:7079
+Cookie: .AspNetCore.Identity.Application=<oturum_cerezi>
 ```
 
-**Cevap (`201 Created`):**
+**Cevap (`200 OK`):**
 ```json
-{
-  "id": 7,
-  "appointmentDateTime": "2026-12-29T17:00:00",
-  "status": "Pending",
-  "petId": 2,
-  "petName": "Duman",
-  "veterinarianId": 2,
-  "veterinarianName": "Uzm. Vet. Hekim Zeynep Demir",
-  "serviceId": 3,
-  "serviceName": "Diş Temizliği",
-  "notes": "Kontrol ve diş temizliği",
-  "examinationNote": null
-}
+[
+  {
+    "veterinarianId": 1,
+    "veterinarianName": "Uzm. Vet. Hekim Ahmet Kaya",
+    "specialization": "Cerrahi",
+    "availableTimes": [
+      "09:00",
+      "09:30",
+      "10:00",
+      "10:30",
+      "11:00",
+      "11:30",
+      "12:00",
+      "12:30",
+      "13:00",
+      "13:30",
+      "14:00",
+      "14:30",
+      "15:00",
+      "15:30",
+      "16:00",
+      "16:30"
+    ]
+  }
+]
 ```
 
 ---
