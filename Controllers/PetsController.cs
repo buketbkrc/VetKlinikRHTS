@@ -49,14 +49,17 @@ namespace VetKlinikRHTS.Controllers
                 .OrderBy(p => p.Name)
                 .ToListAsync();
 
-            ViewBag.IsStaff = isStaff;
-            return View(pets);
+            return View(new PetsIndexViewModel
+            {
+                Pets = pets,
+                IsStaff = isStaff
+            });
         }
 
         [HttpGet]
         public IActionResult Create()
         {
-            return View("PetForm", new Pet
+            return View("PetForm", new PetFormViewModel
             {
                 BirthDate = DateOnly.FromDateTime(DateTime.Today.AddYears(-1))
             });
@@ -64,27 +67,36 @@ namespace VetKlinikRHTS.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Pet model, IFormFile? photoFile)
+        public async Task<IActionResult> Create(PetFormViewModel vm, IFormFile? photoFile)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
 
-            model.OwnerId = userId;
-            ModelState.Remove(nameof(Pet.OwnerId));
-
             var (photoOk, savedPath, photoError) = await TrySavePhotoAsync(photoFile);
             if (!photoOk)
-                ModelState.AddModelError(nameof(Pet.PhotoPath), photoError!);
+                ModelState.AddModelError(nameof(PetFormViewModel.PhotoPath), photoError!);
 
             if (!ModelState.IsValid)
             {
                 DeletePhotoFile(savedPath);
-                return View("PetForm", model);
+                return View("PetForm", vm);
             }
 
-            model.PhotoPath = savedPath;
-            _context.Pets.Add(model);
+            var pet = new Pet
+            {
+                OwnerId = userId,
+                Name = vm.Name.Trim(),
+                Species = vm.Species.Trim(),
+                Breed = string.IsNullOrWhiteSpace(vm.Breed) ? null : vm.Breed.Trim(),
+                BirthDate = vm.BirthDate,
+                WeightKg = vm.WeightKg,
+                MicrochipNumber = string.IsNullOrWhiteSpace(vm.MicrochipNumber) ? null : vm.MicrochipNumber.Trim(),
+                Notes = string.IsNullOrWhiteSpace(vm.Notes) ? null : vm.Notes.Trim(),
+                PhotoPath = savedPath
+            };
+
+            _context.Pets.Add(pet);
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = "Evcil hayvan kaydı eklendi.";
             return RedirectToAction(nameof(Index));
@@ -99,19 +111,33 @@ namespace VetKlinikRHTS.Controllers
 
             bool isStaff = User.IsInRole("Admin") || User.IsInRole("Veteriner");
             var pet = await _context.Pets
+                .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.Id == id && (isStaff || p.OwnerId == userId));
 
             if (pet == null)
                 return NotFound();
 
-            return View("PetForm", pet);
+            var vm = new PetFormViewModel
+            {
+                Id = pet.Id,
+                Name = pet.Name,
+                Species = pet.Species,
+                Breed = pet.Breed,
+                BirthDate = pet.BirthDate,
+                WeightKg = pet.WeightKg,
+                PhotoPath = pet.PhotoPath,
+                MicrochipNumber = pet.MicrochipNumber,
+                Notes = pet.Notes
+            };
+
+            return View("PetForm", vm);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Pet model, IFormFile? photoFile, bool removePhoto = false)
+        public async Task<IActionResult> Edit(int id, PetFormViewModel vm, IFormFile? photoFile, bool removePhoto = false)
         {
-            if (id != model.Id)
+            if (id != vm.Id)
                 return BadRequest();
 
             var userId = _userManager.GetUserId(User);
@@ -125,27 +151,24 @@ namespace VetKlinikRHTS.Controllers
             if (existingPet == null)
                 return NotFound();
 
-            model.OwnerId = existingPet.OwnerId;
-            ModelState.Remove(nameof(Pet.OwnerId));
-
             var (photoOk, savedPath, photoError) = await TrySavePhotoAsync(photoFile);
             if (!photoOk)
-                ModelState.AddModelError(nameof(Pet.PhotoPath), photoError!);
+                ModelState.AddModelError(nameof(PetFormViewModel.PhotoPath), photoError!);
 
             if (!ModelState.IsValid)
             {
                 DeletePhotoFile(savedPath);
-                model.PhotoPath = existingPet.PhotoPath;
-                return View("PetForm", model);
+                vm.PhotoPath = existingPet.PhotoPath;
+                return View("PetForm", vm);
             }
 
-            existingPet.Name = model.Name;
-            existingPet.Species = model.Species;
-            existingPet.Breed = model.Breed;
-            existingPet.BirthDate = model.BirthDate;
-            existingPet.WeightKg = model.WeightKg;
-            existingPet.MicrochipNumber = model.MicrochipNumber;
-            existingPet.Notes = model.Notes;
+            existingPet.Name = vm.Name.Trim();
+            existingPet.Species = vm.Species.Trim();
+            existingPet.Breed = string.IsNullOrWhiteSpace(vm.Breed) ? null : vm.Breed.Trim();
+            existingPet.BirthDate = vm.BirthDate;
+            existingPet.WeightKg = vm.WeightKg;
+            existingPet.MicrochipNumber = string.IsNullOrWhiteSpace(vm.MicrochipNumber) ? null : vm.MicrochipNumber.Trim();
+            existingPet.Notes = string.IsNullOrWhiteSpace(vm.Notes) ? null : vm.Notes.Trim();
 
             if (savedPath != null)
             {

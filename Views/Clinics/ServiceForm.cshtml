@@ -1,4 +1,4 @@
-﻿@model VetKlinikRHTS.Models.Service
+﻿@model VetKlinikRHTS.Models.ServiceFormViewModel
 
 @{
     bool isEdit = Model.Id > 0;
@@ -27,7 +27,7 @@
 
                     <div class="mb-3">
                         <label asp-for="ClinicId" class="form-label fw-semibold"></label>
-                        <select asp-for="ClinicId" asp-items="ViewBag.ClinicList" class="form-select">
+                        <select asp-for="ClinicId" asp-items="Model.ClinicList" class="form-select">
                             <option value="">-- Klinik Seçiniz --</option>
                         </select>
                         <span asp-validation-for="ClinicId" class="text-danger small"></span>
@@ -54,7 +54,7 @@
                         </div>
                         <div class="col-md-6">
                             <label asp-for="Price" class="form-label fw-semibold"></label>
-                            <input asp-for="Price" type="number" step="0.01" min="0" class="form-control" />
+                            <input asp-for="Price" type="text" inputmode="decimal" class="form-control" placeholder="Örn: 250,00" />
                             <span asp-validation-for="Price" class="text-danger small"></span>
                         </div>
                     </div>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using VetKlinikRHTS.Data;
 using VetKlinikRHTS.Models;
@@ -78,6 +79,15 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+var trCulture = new RequestCulture("tr-TR");
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = trCulture,
+    SupportedCultures = [trCulture.Culture],
+    SupportedUICultures = [trCulture.Culture]
+});
+
 app.UseRouting();
 
 app.UseAuthentication();

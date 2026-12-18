@@ -1,5 +1,4 @@
-﻿@using VetKlinikRHTS.Models
-@model VeterinarianFormViewModel
+﻿@model VetKlinikRHTS.Models.VeterinarianFormViewModel
 
 @{
     bool isEdit = Model.Id > 0;
@@ -8,7 +7,7 @@
     string submitText = isEdit ? "Güncelle" : "Kaydet";
 
     ViewData["Title"] = pageTitle;
-    var allServices = ViewBag.AllServices as List<Service> ?? new List<Service>();
+    var allServices = Model.AllServices;
     var selectedSet = Model.SelectedServiceIds?.ToHashSet() ?? new HashSet<int>();
     var trCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 }
@@ -55,7 +54,7 @@
 
             <div class="col-md-6">
                 <label asp-for="ClinicId" class="form-label fw-semibold"></label>
-                <select asp-for="ClinicId" asp-items="@(ViewBag.ClinicList as SelectList)" class="form-select">
+                <select asp-for="ClinicId" asp-items="Model.ClinicList" class="form-select">
                     <option value="">Klinik seçiniz...</option>
                 </select>
                 <span asp-validation-for="ClinicId" class="text-danger small"></span>
@@ -63,7 +62,7 @@
 
             <div class="col-md-6">
                 <label asp-for="UserId" class="form-label fw-semibold"></label>
-                <select asp-for="UserId" asp-items="@(ViewBag.VetUserList as SelectList)" class="form-select">
+                <select asp-for="UserId" asp-items="Model.VetUserList" class="form-select">
                     <option value="">Bağlı kullanıcı hesabı yok (İsteğe bağlı)</option>
                 </select>
                 <span asp-validation-for="UserId" class="text-danger small"></span>

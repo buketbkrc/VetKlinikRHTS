@@ -78,11 +78,10 @@ namespace VetKlinikRHTS.Controllers
 
         private async Task<List<VetSummaryRow>> GetVetRowsAsync(DateTime start, DateTime end)
         {
+            var endExclusive = end.AddDays(1);
             var q = _context.Appointments
                 .AsNoTracking()
-                .Include(a => a.Veterinarian).ThenInclude(v => v!.Clinic)
-                .Include(a => a.Service)
-                .Where(a => a.AppointmentDateTime >= start && a.AppointmentDateTime < end.AddDays(1));
+                .Where(a => a.AppointmentDateTime >= start && a.AppointmentDateTime < endExclusive);
 
             if (!User.IsInRole("Admin"))
             {
@@ -96,24 +95,25 @@ namespace VetKlinikRHTS.Controllers
                 q = vetId.HasValue ? q.Where(a => a.VeterinarianId == vetId.Value) : q.Where(_ => false);
             }
 
-            var list = await q.ToListAsync();
-            return list.GroupBy(a => a.VeterinarianId)
-                .Select(g =>
+            return await q
+                .GroupBy(a => new
                 {
-                    var vet = g.First().Veterinarian;
-                    return new VetSummaryRow
-                    {
-                        VeterinarianId = g.Key,
-                        VeterinarianName = vet?.FullName ?? "-",
-                        ClinicName = vet?.Clinic?.Name ?? "-",
-                        TotalCount = g.Count(),
-                        CompletedCount = g.Count(a => a.Status == AppointmentStatus.Completed),
-                        CancelledCount = g.Count(a => a.Status == AppointmentStatus.Cancelled),
-                        Revenue = g.Where(a => a.Status == AppointmentStatus.Completed).Sum(a => a.Service?.Price ?? 0m)
-                    };
+                    a.VeterinarianId,
+                    VeterinarianName = a.Veterinarian != null ? a.Veterinarian.FullName : "-",
+                    ClinicName = a.Veterinarian != null && a.Veterinarian.Clinic != null ? a.Veterinarian.Clinic.Name : "-"
+                })
+                .Select(g => new VetSummaryRow
+                {
+                    VeterinarianId = g.Key.VeterinarianId,
+                    VeterinarianName = g.Key.VeterinarianName,
+                    ClinicName = g.Key.ClinicName,
+                    TotalCount = g.Count(),
+                    CompletedCount = g.Sum(a => a.Status == AppointmentStatus.Completed ? 1 : 0),
+                    CancelledCount = g.Sum(a => a.Status == AppointmentStatus.Cancelled ? 1 : 0),
+                    Revenue = g.Sum(a => a.Status == AppointmentStatus.Completed && a.Service != null ? a.Service.Price : 0m)
                 })
                 .OrderByDescending(x => x.Revenue)
-                .ToList();
+                .ToListAsync();
         }
 
         private Task<List<VaccineRecord>> GetDueVaccinationsAsync()

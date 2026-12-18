@@ -49,7 +49,7 @@ namespace VetKlinikRHTS.Controllers
                 petQuery = petQuery.Where(p => p.OwnerId == user.Id);
             }
 
-            ViewBag.Pets = await petQuery
+            var pets = await petQuery
                 .OrderBy(p => p.Name)
                 .Select(p => new SelectListItem
                 {
@@ -61,16 +61,21 @@ namespace VetKlinikRHTS.Controllers
                 })
                 .ToListAsync();
 
-            ViewBag.SelectedPetId = petId;
-            ViewBag.Filter = filter;
-            ViewBag.IsStaff = isStaff;
-            ViewBag.IsMember = User.IsInRole("Üye");
-            ViewBag.Today = today;
-            ViewBag.Threshold = threshold;
-            ViewBag.RenewedIds = renewedIds;
-            ViewBag.ActiveAppointmentsByPet = activeAppointmentsByPet;
+            var vm = new VaccinationIndexViewModel
+            {
+                Records = list,
+                Pets = pets,
+                SelectedPetId = petId,
+                Filter = filter ?? string.Empty,
+                IsStaff = isStaff,
+                IsMember = User.IsInRole("Üye"),
+                Today = today,
+                Threshold = threshold,
+                RenewedIds = renewedIds,
+                ActiveAppointmentsByPet = activeAppointmentsByPet
+            };
 
-            return View(list);
+            return View(vm);
         }
 
         // GET: Vaccinations/Details/5
@@ -96,43 +101,62 @@ namespace VetKlinikRHTS.Controllers
             if (!isStaff && record.Pet?.OwnerId != user.Id)
                 return Forbid();
 
-            ViewBag.Today = DateOnly.FromDateTime(DateTime.Today);
-            return View(record);
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            return View(new VaccinationDetailsViewModel
+            {
+                Record = record,
+                IsStaff = isStaff,
+                Today = today,
+                Threshold = today.AddDays(30)
+            });
         }
 
         // GET: Vaccinations/Create
         [Authorize(Roles = "Admin,Veteriner")]
         public async Task<IActionResult> Create(int? petId)
         {
-            var model = new VaccineRecord
+            var vm = new VaccineFormViewModel
             {
                 AdministeredDate = DateOnly.FromDateTime(DateTime.Today),
-                PetId = petId ?? 0
+                PetId = petId,
+                Pets = await GetPetsSelectListAsync(petId)
             };
 
-            await PopulatePetsDropdownAsync(model.PetId);
-            return View("VaccineForm", model);
+            return View("VaccineForm", vm);
         }
 
         // POST: Vaccinations/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Veteriner")]
-        public async Task<IActionResult> Create(VaccineRecord model)
+        public async Task<IActionResult> Create(VaccineFormViewModel vm)
         {
-            ValidateDates(model);
+            if (vm.PetId.HasValue && !await _context.Pets.AnyAsync(p => p.Id == vm.PetId.Value))
+            {
+                ModelState.AddModelError(nameof(VaccineFormViewModel.PetId), "Geçerli bir hasta seçiniz.");
+            }
 
             if (!ModelState.IsValid)
             {
-                await PopulatePetsDropdownAsync(model.PetId);
-                return View("VaccineForm", model);
+                vm.Pets = await GetPetsSelectListAsync(vm.PetId);
+                return View("VaccineForm", vm);
             }
 
-            _context.VaccineRecords.Add(model);
+            var record = new VaccineRecord
+            {
+                PetId = vm.PetId!.Value,
+                VaccineName = vm.VaccineName.Trim(),
+                AdministeredDate = vm.AdministeredDate!.Value,
+                NextDueDate = vm.NextDueDate,
+                BatchNumber = string.IsNullOrWhiteSpace(vm.BatchNumber) ? null : vm.BatchNumber.Trim(),
+                Notes = string.IsNullOrWhiteSpace(vm.Notes) ? null : vm.Notes.Trim()
+            };
+
+            _context.VaccineRecords.Add(record);
             await _context.SaveChangesAsync();
 
             TempData["SuccessMessage"] = "Aşı kaydı başarıyla eklendi.";
-            return RedirectToAction(nameof(Index), new { petId = model.PetId });
+            return RedirectToAction(nameof(Index), new { petId = record.PetId });
         }
 
         // GET: Vaccinations/Edit/5
@@ -149,42 +173,56 @@ namespace VetKlinikRHTS.Controllers
             if (record == null)
                 return NotFound();
 
-            await PopulatePetsDropdownAsync(record.PetId);
-            return View("VaccineForm", record);
+            var vm = new VaccineFormViewModel
+            {
+                Id = record.Id,
+                PetId = record.PetId,
+                VaccineName = record.VaccineName,
+                AdministeredDate = record.AdministeredDate,
+                NextDueDate = record.NextDueDate,
+                BatchNumber = record.BatchNumber,
+                Notes = record.Notes,
+                Pets = await GetPetsSelectListAsync(record.PetId)
+            };
+
+            return View("VaccineForm", vm);
         }
 
         // POST: Vaccinations/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Veteriner")]
-        public async Task<IActionResult> Edit(int id, VaccineRecord model)
+        public async Task<IActionResult> Edit(int id, VaccineFormViewModel vm)
         {
-            if (id != model.Id)
-                return NotFound();
+            if (id != vm.Id)
+                return BadRequest();
 
-            ValidateDates(model);
+            if (vm.PetId.HasValue && !await _context.Pets.AnyAsync(p => p.Id == vm.PetId.Value))
+            {
+                ModelState.AddModelError(nameof(VaccineFormViewModel.PetId), "Geçerli bir hasta seçiniz.");
+            }
 
             if (!ModelState.IsValid)
             {
-                await PopulatePetsDropdownAsync(model.PetId);
-                return View("VaccineForm", model);
+                vm.Pets = await GetPetsSelectListAsync(vm.PetId);
+                return View("VaccineForm", vm);
             }
 
-            try
-            {
-                _context.Update(model);
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                bool exists = await _context.VaccineRecords.AnyAsync(v => v.Id == model.Id);
-                if (!exists)
-                    return NotFound();
-                throw;
-            }
+            var record = await _context.VaccineRecords.FindAsync(id);
+            if (record == null)
+                return NotFound();
+
+            record.PetId = vm.PetId!.Value;
+            record.VaccineName = vm.VaccineName.Trim();
+            record.AdministeredDate = vm.AdministeredDate!.Value;
+            record.NextDueDate = vm.NextDueDate;
+            record.BatchNumber = string.IsNullOrWhiteSpace(vm.BatchNumber) ? null : vm.BatchNumber.Trim();
+            record.Notes = string.IsNullOrWhiteSpace(vm.Notes) ? null : vm.Notes.Trim();
+
+            await _context.SaveChangesAsync();
 
             TempData["SuccessMessage"] = "Aşı kaydı güncellendi.";
-            return RedirectToAction(nameof(Index), new { petId = model.PetId });
+            return RedirectToAction(nameof(Index), new { petId = record.PetId });
         }
 
         // POST: Vaccinations/Delete/5
@@ -205,19 +243,9 @@ namespace VetKlinikRHTS.Controllers
             return RedirectToAction(nameof(Index), new { petId });
         }
 
-        private void ValidateDates(VaccineRecord model)
+        private async Task<List<SelectListItem>> GetPetsSelectListAsync(int? selectedPetId)
         {
-            if (model.NextDueDate.HasValue && model.NextDueDate.Value < model.AdministeredDate)
-            {
-                ModelState.AddModelError(
-                    nameof(model.NextDueDate),
-                    "Sonraki doz tarihi uygulama tarihinden önce olamaz.");
-            }
-        }
-
-        private async Task PopulatePetsDropdownAsync(int? selectedPetId)
-        {
-            var pets = await _context.Pets
+            return await _context.Pets
                 .AsNoTracking()
                 .Include(p => p.Owner)
                 .OrderBy(p => p.Name)
@@ -230,8 +258,6 @@ namespace VetKlinikRHTS.Controllers
                     Selected = selectedPetId.HasValue && p.Id == selectedPetId.Value
                 })
                 .ToListAsync();
-
-            ViewBag.Pets = pets;
         }
     }
 }

@@ -1,11 +1,10 @@
-﻿@model VetKlinikRHTS.Models.Appointment
-@using VetKlinikRHTS.Controllers
+﻿@model VetKlinikRHTS.Models.AppointmentCreateViewModel
 @using System.Text.Json
 
 @{
     ViewData["Title"] = "Yeni Randevu Al";
-    var workloads = ViewBag.VetWorkloads as List<VetWorkloadItem> ?? new List<VetWorkloadItem>();
-    var dueVaccines = ViewBag.DueVaccines as List<DueVaccineOptionItem> ?? new List<DueVaccineOptionItem>();
+    var workloads = Model.VetWorkloads;
+    var dueVaccines = Model.DueVaccines;
     var maxCount = workloads.Any() ? Math.Max(workloads.Max(w => w.AppointmentCount), 1) : 1;
 }
 
@@ -20,7 +19,7 @@
 
                 <div class="mb-3">
                     <label asp-for="PetId" class="form-label">Evcil Hayvanım</label>
-                    <select asp-for="PetId" asp-items="ViewBag.Pets" class="form-select">
+                    <select asp-for="PetId" asp-items="Model.Pets" class="form-select">
                         <option value="">-- Evcil Hayvan Seçiniz --</option>
                     </select>
                     <span asp-validation-for="PetId" class="text-danger small"></span>
@@ -28,7 +27,7 @@
 
                 <div class="mb-3">
                     <label asp-for="ServiceId" class="form-label">Hizmet</label>
-                    <select asp-for="ServiceId" asp-items="ViewBag.Services" class="form-select">
+                    <select asp-for="ServiceId" asp-items="Model.Services" class="form-select">
                         <option value="">-- Hizmet Seçiniz --</option>
                     </select>
                     <span asp-validation-for="ServiceId" class="text-danger small"></span>
@@ -43,7 +42,7 @@
                 <div class="mb-3">
                     <label asp-for="AppointmentDateTime" class="form-label">Randevu Tarihi ve Saati</label>
                     <input asp-for="AppointmentDateTime" type="datetime-local"
-                           value="@Model.AppointmentDateTime.ToString("yyyy-MM-ddTHH:mm")"
+                           value="@(Model.AppointmentDateTime?.ToString("yyyy-MM-ddTHH:mm") ?? string.Empty)"
                            class="form-control" />
                     <span asp-validation-for="AppointmentDateTime" class="text-danger small"></span>
                 </div>
@@ -55,7 +54,7 @@
 
                 <div class="mb-3">
                     <label asp-for="VeterinarianId" class="form-label">Veteriner Hekim</label>
-                    <select asp-for="VeterinarianId" asp-items="ViewBag.Veterinarians" class="form-select">
+                    <select asp-for="VeterinarianId" asp-items="Model.Veterinarians" class="form-select">
                         <option value="">-- Veteriner Hekim Seçiniz --</option>
                     </select>
                     <span asp-validation-for="VeterinarianId" class="text-danger small"></span>

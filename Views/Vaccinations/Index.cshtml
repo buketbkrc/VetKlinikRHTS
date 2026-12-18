@@ -1,20 +1,18 @@
-﻿@model IEnumerable<VetKlinikRHTS.Models.VaccineRecord>
-@using Microsoft.AspNetCore.Mvc.Rendering
+﻿@model VetKlinikRHTS.Models.VaccinationIndexViewModel
 @using VetKlinikRHTS.Models
 @using VetKlinikRHTS.Services
 
 @{
     ViewData["Title"] = "Aşı Takibi";
-    var pets = ViewBag.Pets as IEnumerable<SelectListItem> ?? Enumerable.Empty<SelectListItem>();
-    var selectedPetId = ViewBag.SelectedPetId as int?;
-    var filter = ViewBag.Filter as string ?? string.Empty;
-    var isStaff = ViewBag.IsStaff as bool? ?? false;
-    var isMember = ViewBag.IsMember as bool? ?? false;
-    var today = ViewBag.Today as DateOnly? ?? DateOnly.FromDateTime(DateTime.Today);
-    var threshold = ViewBag.Threshold as DateOnly? ?? today.AddDays(30);
-    var renewedIds = ViewBag.RenewedIds as HashSet<int> ?? new HashSet<int>();
-    var activeAppointmentsByPet = ViewBag.ActiveAppointmentsByPet as Dictionary<int, List<Appointment>>
-        ?? new Dictionary<int, List<Appointment>>();
+    var pets = Model.Pets;
+    var selectedPetId = Model.SelectedPetId;
+    var filter = Model.Filter;
+    var isStaff = Model.IsStaff;
+    var isMember = Model.IsMember;
+    var today = Model.Today;
+    var threshold = Model.Threshold;
+    var renewedIds = Model.RenewedIds;
+    var activeAppointmentsByPet = Model.ActiveAppointmentsByPet;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -82,7 +80,7 @@
                 </tr>
             </thead>
             <tbody>
-                @if (!Model.Any())
+                @if (!Model.Records.Any())
                 {
                     <tr>
                         <td colspan="@(isStaff ? 8 : 7)" class="text-center py-4 text-secondary">
@@ -92,7 +90,7 @@
                 }
                 else
                 {
-                    foreach (var item in Model)
+                    foreach (var item in Model.Records)
                     {
                         bool isRenewed = renewedIds.Contains(item.Id);
                         bool isDueOrOverdue = !isRenewed && item.NextDueDate.HasValue && item.NextDueDate.Value <= threshold;
@@ -105,8 +103,8 @@
 
                         if (isRenewed)
                         {
-                            badgeClass = "bg-info-subtle text-info-emphasis";
-                            statusText = "Yenilendi";
+                            badgeClass = "bg-success-subtle text-success";
+                            statusText = "Güncel";
                         }
                         else if (item.NextDueDate.HasValue)
                         {

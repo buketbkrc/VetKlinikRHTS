@@ -24,7 +24,7 @@ namespace VetKlinikRHTS.Data
             }
 
             // 2. Varsayılan Admin ve örnek Üye hesapları
-            var adminEmail = "ogrencinumarasi@sakarya.edu.tr";
+            var adminEmail = "b241200373@sakarya.edu.tr";
             var adminUser = await userManager.FindByEmailAsync(adminEmail);
             if (adminUser == null)
             {

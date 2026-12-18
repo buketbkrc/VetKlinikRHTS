@@ -1,19 +1,20 @@
-﻿@using VetKlinikRHTS.Models
-@model IEnumerable<Service>
+﻿@model VetKlinikRHTS.Models.ClinicsIndexViewModel
 
 @{
     ViewData["Title"] = "Klinikler & Hizmetler";
-    var clinics = ViewBag.Clinics as List<Clinic> ?? new List<Clinic>();
-    int? selectedClinicId = ViewBag.SelectedClinicId as int?;
-    string searchTerm = ViewBag.SearchTerm as string ?? string.Empty;
+    var clinics = Model.Clinics;
+    int? selectedClinicId = Model.SelectedClinicId;
+    string searchTerm = Model.SearchTerm;
     bool isAdmin = User.IsInRole("Admin");
-    bool isClinicFiltered = selectedClinicId.HasValue && selectedClinicId.Value > 0;
-    var selectedClinic = isClinicFiltered ? clinics.FirstOrDefault(c => c.Id == selectedClinicId.Value) : null;
+    bool isClinicFiltered = selectedClinicId is > 0;
+    var selectedClinic = selectedClinicId is int cid && cid > 0
+        ? clinics.FirstOrDefault(c => c.Id == cid)
+        : null;
 
     // Genel görünümde aynı isimdeki hizmetleri tekilleştir (şube seçilince şubeye özel ücret/süre açılır)
     var displayServices = isClinicFiltered
-        ? Model.ToList()
-        : Model
+        ? Model.Services
+        : Model.Services
             .GroupBy(s => s.Name.Trim(), StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First())
             .OrderBy(s => s.Name)

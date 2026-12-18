@@ -1,7 +1,25 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace VetKlinikRHTS.Models
 {
+    public class VeterinariansIndexViewModel
+    {
+        public List<Veterinarian> Veterinarians { get; set; } = new();
+        public List<Clinic> Clinics { get; set; } = new();
+        public List<string> Specializations { get; set; } = new();
+        public int? SelectedClinicId { get; set; }
+        public string SelectedSpecialization { get; set; } = string.Empty;
+        public string SearchTerm { get; set; } = string.Empty;
+        public Dictionary<int, List<VetAvailability>> AvailabilitiesByVet { get; set; } = new();
+    }
+
+    public class VeterinarianDetailsViewModel
+    {
+        public Veterinarian Veterinarian { get; set; } = null!;
+        public List<VetAvailability> Availabilities { get; set; } = new();
+    }
+
     public class VeterinarianFormViewModel
     {
         public int Id { get; set; }
@@ -25,7 +43,7 @@ namespace VetKlinikRHTS.Models
 
         [Required(ErrorMessage = "Klinik seçimi zorunludur.")]
         [Display(Name = "Klinik")]
-        public int ClinicId { get; set; }
+        public int? ClinicId { get; set; }
 
         [Display(Name = "Veteriner Kullanıcı Hesabı")]
         public string? UserId { get; set; }
@@ -34,5 +52,8 @@ namespace VetKlinikRHTS.Models
         public List<int> SelectedServiceIds { get; set; } = new();
 
         public List<VetAvailability> ExistingAvailabilities { get; set; } = new();
+        public IEnumerable<SelectListItem> ClinicList { get; set; } = Enumerable.Empty<SelectListItem>();
+        public IEnumerable<SelectListItem> VetUserList { get; set; } = Enumerable.Empty<SelectListItem>();
+        public List<Service> AllServices { get; set; } = new();
     }
 }

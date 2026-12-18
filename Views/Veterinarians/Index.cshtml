@@ -1,14 +1,13 @@
-﻿@using VetKlinikRHTS.Models
-@model IEnumerable<Veterinarian>
+﻿@model VetKlinikRHTS.Models.VeterinariansIndexViewModel
 
 @{
     ViewData["Title"] = "Veteriner Hekimler";
-    var clinics = ViewBag.Clinics as List<Clinic> ?? new List<Clinic>();
-    var specializations = ViewBag.Specializations as List<string> ?? new List<string>();
-    int? selectedClinicId = ViewBag.SelectedClinicId as int?;
-    string selectedSpec = ViewBag.SelectedSpecialization as string ?? string.Empty;
-    string searchTerm = ViewBag.SearchTerm as string ?? string.Empty;
-    var availMap = ViewBag.AvailabilitiesByVet as Dictionary<int, List<VetAvailability>> ?? new();
+    var clinics = Model.Clinics;
+    var specializations = Model.Specializations;
+    int? selectedClinicId = Model.SelectedClinicId;
+    string selectedSpec = Model.SelectedSpecialization;
+    string searchTerm = Model.SearchTerm;
+    var availMap = Model.AvailabilitiesByVet;
     bool isAdmin = User.IsInRole("Admin");
     var trCulture = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 }
@@ -79,7 +78,7 @@
     </form>
 </div>
 
-@if (!Model.Any())
+@if (!Model.Veterinarians.Any())
 {
     <div class="vet-card p-4 text-center text-secondary">
         Seçilen kriterlere uygun veteriner hekim bulunamadı.
@@ -88,7 +87,7 @@
 else
 {
     <div class="row g-3">
-        @foreach (var vet in Model)
+        @foreach (var vet in Model.Veterinarians)
         {
             var services = vet.VeterinarianServices
                 .Select(vs => vs.Service)

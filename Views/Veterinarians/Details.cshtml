@@ -1,10 +1,10 @@
-﻿@using VetKlinikRHTS.Models
-@model Veterinarian
+﻿@model VetKlinikRHTS.Models.VeterinarianDetailsViewModel
 
 @{
-    ViewData["Title"] = Model.FullName;
-    var slots = ViewBag.Availabilities as List<VetAvailability> ?? new List<VetAvailability>();
-    var services = Model.VeterinarianServices
+    var vet = Model.Veterinarian;
+    ViewData["Title"] = vet.FullName;
+    var slots = Model.Availabilities;
+    var services = vet.VeterinarianServices
         .Select(vs => vs.Service)
         .Where(s => s != null)
         .OrderBy(s => s!.Name)
@@ -15,15 +15,15 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h1 class="h3 fw-bold mb-1">@Model.FullName</h1>
+        <h1 class="h3 fw-bold mb-1">@vet.FullName</h1>
         <p class="text-secondary small mb-0">
-            @Model.Specialization • @(Model.Clinic?.Name ?? "Klinik belirtilmemiş")
+            @vet.Specialization • @(vet.Clinic?.Name ?? "Klinik belirtilmemiş")
         </p>
     </div>
     <div class="d-flex gap-2">
         @if (isAdmin)
         {
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-vet-primary">Düzenle</a>
+            <a asp-action="Edit" asp-route-id="@vet.Id" class="btn btn-vet-primary">Düzenle</a>
         }
         <a asp-action="Index" class="btn btn-vet-outline">Listeye Dön</a>
     </div>
@@ -50,16 +50,16 @@
         <div class="vet-card mb-3">
             <div class="vet-card-header-bar">
                 <span>Hekim Bilgileri</span>
-                <span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">
-                    @(Model.IsActive ? "Aktif" : "Pasif")
+                <span class="badge @(vet.IsActive ? "bg-success" : "bg-secondary")">
+                    @(vet.IsActive ? "Aktif" : "Pasif")
                 </span>
             </div>
             <div class="p-3 small">
-                <div class="mb-2"><strong>Uzmanlık:</strong> @Model.Specialization</div>
-                <div class="mb-2"><strong>Klinik:</strong> @Model.Clinic?.Name</div>
+                <div class="mb-2"><strong>Uzmanlık:</strong> @vet.Specialization</div>
+                <div class="mb-2"><strong>Klinik:</strong> @vet.Clinic?.Name</div>
                 <div class="mb-0">
                     <strong>Hakkında:</strong>
-                    <p class="text-secondary mt-1 mb-0">@(Model.Biography ?? "Açıklama eklenmemiş.")</p>
+                    <p class="text-secondary mt-1 mb-0">@(vet.Biography ?? "Açıklama eklenmemiş.")</p>
                 </div>
             </div>
         </div>
@@ -99,7 +99,7 @@
                 {
                     <form asp-action="AddAvailability" method="post" class="row g-2 align-items-end mb-3 pb-3 border-bottom">
                         @Html.AntiForgeryToken()
-                        <input type="hidden" name="veterinarianId" value="@Model.Id" />
+                        <input type="hidden" name="veterinarianId" value="@vet.Id" />
 
                         <div class="col-sm-4">
                             <label class="form-label small fw-semibold">Gün</label>

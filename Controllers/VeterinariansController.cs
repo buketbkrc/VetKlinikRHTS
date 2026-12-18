@@ -71,26 +71,32 @@ namespace VetKlinikRHTS.Controllers
                     .ToListAsync()
                 : new List<VetAvailability>();
 
-            ViewBag.Clinics = await _context.Clinics
+            var clinics = await _context.Clinics
                 .AsNoTracking()
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
-            ViewBag.Specializations = vets
+            var specializations = vets
                 .Select(v => v.Specialization)
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Distinct()
                 .OrderBy(s => s)
                 .ToList();
 
-            ViewBag.SelectedClinicId = clinicId;
-            ViewBag.SelectedSpecialization = specialization;
-            ViewBag.SearchTerm = search;
-            ViewBag.AvailabilitiesByVet = availabilities
+            var availabilitiesByVet = availabilities
                 .GroupBy(a => a.VeterinarianId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
-            return View(vets);
+            return View(new VeterinariansIndexViewModel
+            {
+                Veterinarians = vets,
+                Clinics = clinics,
+                Specializations = specializations,
+                SelectedClinicId = clinicId,
+                SelectedSpecialization = specialization ?? string.Empty,
+                SearchTerm = search ?? string.Empty,
+                AvailabilitiesByVet = availabilitiesByVet
+            });
         }
 
         // GET: /Veterinarians/Details/5
@@ -116,19 +122,23 @@ namespace VetKlinikRHTS.Controllers
                 .ThenBy(a => a.StartTime)
                 .ToListAsync();
 
-            ViewBag.Availabilities = availabilities;
-            return View(vet);
+            return View(new VeterinarianDetailsViewModel
+            {
+                Veterinarian = vet,
+                Availabilities = availabilities
+            });
         }
 
         // GET: /Veterinarians/Create
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Create()
         {
-            await PopulateFormLookupsAsync();
-            return View("Form", new VeterinarianFormViewModel
+            var vm = new VeterinarianFormViewModel
             {
                 IsActive = true
-            });
+            };
+            await PopulateFormLookupsAsync(vm);
+            return View("Form", vm);
         }
 
         // POST: /Veterinarians/Create
@@ -137,7 +147,7 @@ namespace VetKlinikRHTS.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Create(VeterinarianFormViewModel vm)
         {
-            if (!await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId))
+            if (vm.ClinicId.HasValue && !await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId.Value))
             {
                 ModelState.AddModelError(nameof(vm.ClinicId), "Geçerli bir klinik seçiniz.");
             }
@@ -150,7 +160,7 @@ namespace VetKlinikRHTS.Controllers
 
             if (!ModelState.IsValid)
             {
-                await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
+                await PopulateFormLookupsAsync(vm);
                 return View("Form", vm);
             }
 
@@ -206,14 +216,14 @@ namespace VetKlinikRHTS.Controllers
                 Specialization = vm.Specialization.Trim(),
                 Biography = string.IsNullOrWhiteSpace(vm.Biography) ? null : vm.Biography.Trim(),
                 IsActive = vm.IsActive,
-                ClinicId = vm.ClinicId,
+                ClinicId = vm.ClinicId!.Value,
                 UserId = assignedUserId
             };
 
             _context.Veterinarians.Add(vet);
             await _context.SaveChangesAsync();
 
-            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds, vm.ClinicId);
+            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds, vm.ClinicId.Value);
             foreach (var serviceId in validServiceIds)
             {
                 _context.VeterinarianServices.Add(new VeterinarianService
@@ -264,7 +274,7 @@ namespace VetKlinikRHTS.Controllers
                 ExistingAvailabilities = availabilities
             };
 
-            await PopulateFormLookupsAsync(vet.ClinicId, vet.UserId);
+            await PopulateFormLookupsAsync(vm);
             return View("Form", vm);
         }
 
@@ -279,7 +289,7 @@ namespace VetKlinikRHTS.Controllers
                 return BadRequest();
             }
 
-            if (!await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId))
+            if (vm.ClinicId.HasValue && !await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId.Value))
             {
                 ModelState.AddModelError(nameof(vm.ClinicId), "Geçerli bir klinik seçiniz.");
             }
@@ -307,7 +317,7 @@ namespace VetKlinikRHTS.Controllers
                     .OrderBy(a => a.DayOfWeek)
                     .ThenBy(a => a.StartTime)
                     .ToListAsync();
-                await PopulateFormLookupsAsync(vm.ClinicId, vm.UserId);
+                await PopulateFormLookupsAsync(vm);
                 return View("Form", vm);
             }
 
@@ -315,10 +325,10 @@ namespace VetKlinikRHTS.Controllers
             vet.Specialization = vm.Specialization.Trim();
             vet.Biography = string.IsNullOrWhiteSpace(vm.Biography) ? null : vm.Biography.Trim();
             vet.IsActive = vm.IsActive;
-            vet.ClinicId = vm.ClinicId;
+            vet.ClinicId = vm.ClinicId!.Value;
             vet.UserId = string.IsNullOrWhiteSpace(vm.UserId) ? null : vm.UserId;
 
-            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds, vm.ClinicId);
+            var validServiceIds = await GetValidServiceIdsAsync(vm.SelectedServiceIds, vm.ClinicId.Value);
             _context.VeterinarianServices.RemoveRange(vet.VeterinarianServices);
             foreach (var serviceId in validServiceIds)
             {
@@ -459,15 +469,15 @@ namespace VetKlinikRHTS.Controllers
                 .ToListAsync();
         }
 
-        private async Task PopulateFormLookupsAsync(int? selectedClinicId = null, string? selectedUserId = null)
+        private async Task PopulateFormLookupsAsync(VeterinarianFormViewModel vm)
         {
             var clinics = await _context.Clinics
                 .AsNoTracking()
                 .OrderBy(c => c.Name)
                 .ToListAsync();
-            ViewBag.ClinicList = new SelectList(clinics, "Id", "Name", selectedClinicId);
+            vm.ClinicList = new SelectList(clinics, "Id", "Name", vm.ClinicId);
 
-            ViewBag.AllServices = await _context.Services
+            vm.AllServices = await _context.Services
                 .AsNoTracking()
                 .Include(s => s.Clinic)
                 .OrderBy(s => s.Name)
@@ -483,7 +493,7 @@ namespace VetKlinikRHTS.Controllers
                 })
                 .ToList();
 
-            ViewBag.VetUserList = new SelectList(userItems, "Id", "Label", selectedUserId);
+            vm.VetUserList = new SelectList(userItems, "Id", "Label", vm.UserId);
         }
     }
 }

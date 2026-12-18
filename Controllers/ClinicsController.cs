@@ -48,30 +48,40 @@ namespace VetKlinikRHTS.Controllers
                 .ThenBy(s => s.Name)
                 .ToListAsync();
 
-            ViewBag.Clinics = clinics;
-            ViewBag.SelectedClinicId = clinicId;
-            ViewBag.SearchTerm = search;
-
-            return View(services);
+            return View(new ClinicsIndexViewModel
+            {
+                Clinics = clinics,
+                Services = services,
+                SelectedClinicId = clinicId,
+                SearchTerm = search ?? string.Empty
+            });
         }
 
         // GET: /Clinics/CreateClinic
         [Authorize(Roles = "Admin")]
         public IActionResult CreateClinic()
         {
-            return View("ClinicForm", new Clinic());
+            return View("ClinicForm", new ClinicFormViewModel());
         }
 
         // POST: /Clinics/CreateClinic
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> CreateClinic(Clinic clinic)
+        public async Task<IActionResult> CreateClinic(ClinicFormViewModel vm)
         {
             if (!ModelState.IsValid)
             {
-                return View("ClinicForm", clinic);
+                return View("ClinicForm", vm);
             }
+
+            var clinic = new Clinic
+            {
+                Name = vm.Name.Trim(),
+                Address = vm.Address.Trim(),
+                PhoneNumber = string.IsNullOrWhiteSpace(vm.PhoneNumber) ? null : vm.PhoneNumber.Trim(),
+                WorkingHours = string.IsNullOrWhiteSpace(vm.WorkingHours) ? null : vm.WorkingHours.Trim()
+            };
 
             _context.Clinics.Add(clinic);
             await _context.SaveChangesAsync();
@@ -83,46 +93,55 @@ namespace VetKlinikRHTS.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> EditClinic(int id)
         {
-            var clinic = await _context.Clinics.FindAsync(id);
+            var clinic = await _context.Clinics
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == id);
             if (clinic == null)
             {
                 return NotFound();
             }
 
-            return View("ClinicForm", clinic);
+            var vm = new ClinicFormViewModel
+            {
+                Id = clinic.Id,
+                Name = clinic.Name,
+                Address = clinic.Address,
+                PhoneNumber = clinic.PhoneNumber,
+                WorkingHours = clinic.WorkingHours
+            };
+
+            return View("ClinicForm", vm);
         }
 
         // POST: /Clinics/EditClinic/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> EditClinic(int id, Clinic clinic)
+        public async Task<IActionResult> EditClinic(int id, ClinicFormViewModel vm)
         {
-            if (id != clinic.Id)
+            if (id != vm.Id)
             {
                 return BadRequest();
             }
 
             if (!ModelState.IsValid)
             {
-                return View("ClinicForm", clinic);
+                return View("ClinicForm", vm);
             }
 
-            try
+            var clinic = await _context.Clinics.FindAsync(id);
+            if (clinic == null)
             {
-                _context.Update(clinic);
-                await _context.SaveChangesAsync();
-                TempData["SuccessMessage"] = "Klinik bilgileri güncellendi.";
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!await _context.Clinics.AnyAsync(c => c.Id == id))
-                {
-                    return NotFound();
-                }
-                throw;
+                return NotFound();
             }
 
+            clinic.Name = vm.Name.Trim();
+            clinic.Address = vm.Address.Trim();
+            clinic.PhoneNumber = string.IsNullOrWhiteSpace(vm.PhoneNumber) ? null : vm.PhoneNumber.Trim();
+            clinic.WorkingHours = string.IsNullOrWhiteSpace(vm.WorkingHours) ? null : vm.WorkingHours.Trim();
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Klinik bilgileri güncellendi.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -158,30 +177,40 @@ namespace VetKlinikRHTS.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateService(int? clinicId)
         {
-            await PopulateClinicsDropDown(clinicId);
-            return View("ServiceForm", new Service
+            var vm = new ServiceFormViewModel
             {
-                ClinicId = clinicId ?? 0,
-                DurationMinutes = 30
-            });
+                ClinicId = clinicId,
+                DurationMinutes = 30,
+                ClinicList = await GetClinicSelectListAsync(clinicId)
+            };
+            return View("ServiceForm", vm);
         }
 
         // POST: /Clinics/CreateService
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> CreateService(Service service)
+        public async Task<IActionResult> CreateService(ServiceFormViewModel vm)
         {
-            if (!await _context.Clinics.AnyAsync(c => c.Id == service.ClinicId))
+            if (vm.ClinicId.HasValue && !await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId.Value))
             {
-                ModelState.AddModelError(nameof(Service.ClinicId), "Geçerli bir klinik seçiniz.");
+                ModelState.AddModelError(nameof(ServiceFormViewModel.ClinicId), "Geçerli bir klinik seçiniz.");
             }
 
             if (!ModelState.IsValid)
             {
-                await PopulateClinicsDropDown(service.ClinicId);
-                return View("ServiceForm", service);
+                vm.ClinicList = await GetClinicSelectListAsync(vm.ClinicId);
+                return View("ServiceForm", vm);
             }
+
+            var service = new Service
+            {
+                ClinicId = vm.ClinicId!.Value,
+                Name = vm.Name.Trim(),
+                Description = string.IsNullOrWhiteSpace(vm.Description) ? null : vm.Description.Trim(),
+                DurationMinutes = vm.DurationMinutes!.Value,
+                Price = vm.Price!.Value
+            };
 
             _context.Services.Add(service);
             await _context.SaveChangesAsync();
@@ -193,53 +222,64 @@ namespace VetKlinikRHTS.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> EditService(int id)
         {
-            var service = await _context.Services.FindAsync(id);
+            var service = await _context.Services
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == id);
             if (service == null)
             {
                 return NotFound();
             }
 
-            await PopulateClinicsDropDown(service.ClinicId);
-            return View("ServiceForm", service);
+            var vm = new ServiceFormViewModel
+            {
+                Id = service.Id,
+                ClinicId = service.ClinicId,
+                Name = service.Name,
+                Description = service.Description,
+                DurationMinutes = service.DurationMinutes,
+                Price = service.Price,
+                ClinicList = await GetClinicSelectListAsync(service.ClinicId)
+            };
+
+            return View("ServiceForm", vm);
         }
 
         // POST: /Clinics/EditService/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> EditService(int id, Service service)
+        public async Task<IActionResult> EditService(int id, ServiceFormViewModel vm)
         {
-            if (id != service.Id)
+            if (id != vm.Id)
             {
                 return BadRequest();
             }
 
-            if (!await _context.Clinics.AnyAsync(c => c.Id == service.ClinicId))
+            if (vm.ClinicId.HasValue && !await _context.Clinics.AnyAsync(c => c.Id == vm.ClinicId.Value))
             {
-                ModelState.AddModelError(nameof(Service.ClinicId), "Geçerli bir klinik seçiniz.");
+                ModelState.AddModelError(nameof(ServiceFormViewModel.ClinicId), "Geçerli bir klinik seçiniz.");
             }
 
             if (!ModelState.IsValid)
             {
-                await PopulateClinicsDropDown(service.ClinicId);
-                return View("ServiceForm", service);
+                vm.ClinicList = await GetClinicSelectListAsync(vm.ClinicId);
+                return View("ServiceForm", vm);
             }
 
-            try
+            var service = await _context.Services.FindAsync(id);
+            if (service == null)
             {
-                _context.Update(service);
-                await _context.SaveChangesAsync();
-                TempData["SuccessMessage"] = "Hizmet bilgileri güncellendi.";
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!await _context.Services.AnyAsync(s => s.Id == id))
-                {
-                    return NotFound();
-                }
-                throw;
+                return NotFound();
             }
 
+            service.ClinicId = vm.ClinicId!.Value;
+            service.Name = vm.Name.Trim();
+            service.Description = string.IsNullOrWhiteSpace(vm.Description) ? null : vm.Description.Trim();
+            service.DurationMinutes = vm.DurationMinutes!.Value;
+            service.Price = vm.Price!.Value;
+
+            await _context.SaveChangesAsync();
+            TempData["SuccessMessage"] = "Hizmet bilgileri güncellendi.";
             return RedirectToAction(nameof(Index), new { clinicId = service.ClinicId });
         }
 
@@ -276,14 +316,14 @@ namespace VetKlinikRHTS.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task PopulateClinicsDropDown(int? selectedId = null)
+        private async Task<IEnumerable<SelectListItem>> GetClinicSelectListAsync(int? selectedId = null)
         {
             var clinics = await _context.Clinics
                 .AsNoTracking()
                 .OrderBy(c => c.Name)
                 .ToListAsync();
 
-            ViewBag.ClinicList = new SelectList(clinics, "Id", "Name", selectedId);
+            return new SelectList(clinics, "Id", "Name", selectedId);
         }
     }
 }

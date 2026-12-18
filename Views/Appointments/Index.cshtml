@@ -1,4 +1,4 @@
-﻿@model IEnumerable<VetKlinikRHTS.Models.Appointment>
+﻿@model VetKlinikRHTS.Models.AppointmentsIndexViewModel
 @using VetKlinikRHTS.Models
 @using System.ComponentModel.DataAnnotations
 
@@ -6,7 +6,7 @@
     var isAdmin = User.IsInRole("Admin");
     var isVet = User.IsInRole("Veteriner");
     var canManageStatus = isAdmin || isVet;
-    var currentFilter = ViewBag.StatusFilter as AppointmentStatus?;
+    var currentFilter = Model.StatusFilter;
     ViewData["Title"] = isAdmin ? "Randevu Yönetimi" : "Randevularım";
 
     string GetStatusText(AppointmentStatus status)
@@ -68,7 +68,7 @@
     </div>
 }
 
-@if (!Model.Any())
+@if (!Model.Appointments.Any())
 {
     <div class="vet-card p-4 text-center text-secondary">
         @(isAdmin ? "Seçili filtreye uygun randevu bulunmuyor." : "Henüz oluşturulmuş bir randevunuz bulunmuyor.")
@@ -92,7 +92,7 @@ else
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in Model)
+                    @foreach (var item in Model.Appointments)
                     {
                         <tr>
                             <td class="fw-semibold text-nowrap">@item.AppointmentDateTime.ToString("dd.MM.yyyy HH:mm")</td>

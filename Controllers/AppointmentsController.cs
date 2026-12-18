@@ -71,8 +71,11 @@ namespace VetKlinikRHTS.Controllers
                 .OrderByDescending(a => a.AppointmentDateTime)
                 .ToListAsync();
 
-            ViewBag.StatusFilter = statusFilter;
-            return View(appointments);
+            return View(new AppointmentsIndexViewModel
+            {
+                Appointments = appointments,
+                StatusFilter = statusFilter
+            });
         }
 
         [HttpGet]
@@ -83,12 +86,10 @@ namespace VetKlinikRHTS.Controllers
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
 
-            await LoadCreateFormDataAsync(userId);
-
-            var model = new Appointment
+            var vm = new AppointmentCreateViewModel
             {
                 AppointmentDateTime = DateTime.Today.AddDays(1).AddHours(10),
-                PetId = petId ?? 0,
+                PetId = petId,
                 Notes = string.IsNullOrWhiteSpace(vaccineName) ? null : vaccineName.Trim()
             };
 
@@ -101,34 +102,32 @@ namespace VetKlinikRHTS.Controllers
                     .FirstOrDefaultAsync();
 
                 if (vaccineServiceId.HasValue)
-                    model.ServiceId = vaccineServiceId.Value;
+                    vm.ServiceId = vaccineServiceId.Value;
             }
 
-            return View(model);
+            await LoadCreateFormDataAsync(vm, userId);
+            return View(vm);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Üye")]
-        public async Task<IActionResult> Create(Appointment model)
+        public async Task<IActionResult> Create(AppointmentCreateViewModel vm)
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
                 return Challenge();
-
-            model.Status = AppointmentStatus.Pending;
-            ModelState.Remove(nameof(Appointment.Status));
 
             if (ModelState.IsValid)
             {
                 var result = await _appointmentService.CreateAppointmentAsync(
                     userId,
                     isAdmin: false,
-                    model.PetId,
-                    model.VeterinarianId,
-                    model.ServiceId,
-                    model.AppointmentDateTime,
-                    model.Notes);
+                    vm.PetId!.Value,
+                    vm.VeterinarianId!.Value,
+                    vm.ServiceId!.Value,
+                    vm.AppointmentDateTime!.Value,
+                    vm.Notes);
 
                 if (result.Success)
                 {
@@ -139,8 +138,8 @@ namespace VetKlinikRHTS.Controllers
                 ModelState.AddModelError(result.ErrorField ?? string.Empty, result.ErrorMessage ?? "Randevu oluşturulamadı.");
             }
 
-            await LoadCreateFormDataAsync(userId);
-            return View(model);
+            await LoadCreateFormDataAsync(vm, userId);
+            return View(vm);
         }
 
         [HttpPost]
@@ -207,7 +206,7 @@ namespace VetKlinikRHTS.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task LoadCreateFormDataAsync(string userId)
+        private async Task LoadCreateFormDataAsync(AppointmentCreateViewModel vm, string userId)
         {
             var userPets = await _context.Pets
                 .AsNoTracking()
@@ -245,11 +244,11 @@ namespace VetKlinikRHTS.Controllers
             var activeByPet = await _vaccineService.GetActiveVaccineAppointmentsAsync(userPets.Select(p => p.Id));
             var today = DateOnly.FromDateTime(DateTime.Today);
 
-            ViewBag.Pets = new SelectList(userPets, "Id", "Name");
-            ViewBag.Veterinarians = new SelectList(vets, "Id", "FullName");
-            ViewBag.Services = new SelectList(services, "Id", "Label");
+            vm.Pets = new SelectList(userPets, "Id", "Name", vm.PetId);
+            vm.Veterinarians = new SelectList(vets, "Id", "FullName", vm.VeterinarianId);
+            vm.Services = new SelectList(services, "Id", "Label", vm.ServiceId);
 
-            ViewBag.DueVaccines = dueVaccines.Select(v => new DueVaccineOptionItem
+            vm.DueVaccines = dueVaccines.Select(v => new DueVaccineOptionItem
             {
                 PetId = v.PetId,
                 VaccineName = v.VaccineName,
@@ -258,7 +257,7 @@ namespace VetKlinikRHTS.Controllers
                 HasAppointment = VaccineService.FindMatchingAppointment(v, activeByPet) != null
             }).ToList();
 
-            ViewBag.VetWorkloads = vets.Select(v => new VetWorkloadItem
+            vm.VetWorkloads = vets.Select(v => new VetWorkloadItem
             {
                 VeterinarianId = v.Id,
                 FullName = v.FullName,
@@ -266,22 +265,5 @@ namespace VetKlinikRHTS.Controllers
                 AppointmentCount = vetCounts.TryGetValue(v.Id, out var c) ? c : 0
             }).ToList();
         }
-    }
-
-    public class DueVaccineOptionItem
-    {
-        public int PetId { get; set; }
-        public string VaccineName { get; set; } = string.Empty;
-        public string NextDueDateText { get; set; } = string.Empty;
-        public bool IsOverdue { get; set; }
-        public bool HasAppointment { get; set; }
-    }
-
-    public class VetWorkloadItem
-    {
-        public int VeterinarianId { get; set; }
-        public string FullName { get; set; } = string.Empty;
-        public string? Specialization { get; set; }
-        public int AppointmentCount { get; set; }
     }
 }
